@@ -21,5 +21,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+# Synced Documents folders can attach Finder metadata that codesign rejects.
+# Clear extended attributes only from this generated app bundle.
+xattr -cr "$APP"
 codesign --force --sign - "$APP"
+codesign --verify --deep --strict "$APP"
 echo "Built $APP — open it in Finder to meet TinyMe."
