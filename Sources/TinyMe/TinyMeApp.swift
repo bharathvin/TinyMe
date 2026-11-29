@@ -3,11 +3,12 @@ import SwiftUI
 import Combine
 
 @main
-struct TinyMeApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
-
-    var body: some Scene {
-        Settings { EmptyView() }
+enum TinyMeApp {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
     }
 }
 
@@ -18,6 +19,8 @@ final class CompanionModel: ObservableObject {
     @Published var activity = "idle"
     @Published var focusEnd: Date?
     @Published var remaining = 0
+    @Published var pausedRemaining: Int?
+    var hasFocus: Bool { focusEnd != nil || pausedRemaining != nil }
     @Published var waterDue: Date?
     @Published var reduceMotion: Bool {
         didSet { UserDefaults.standard.set(reduceMotion, forKey: "reduceMotion") }
@@ -33,6 +36,11 @@ final class CompanionModel: ObservableObject {
         sweater = UserDefaults.standard.integer(forKey: "sweater")
         waterDue = UserDefaults.standard.object(forKey: "waterDue") as? Date
         focusEnd = UserDefaults.standard.object(forKey: "focusEnd") as? Date
+        if focusEnd == nil, let paused = UserDefaults.standard.object(forKey: "pausedFocus") as? Int, paused > 0 {
+            pausedRemaining = paused
+            remaining = paused
+        }
+        actionEnds = Date().addingTimeInterval(5)
         tick()
         clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
             .sink { [weak self] _ in self?.tick() }
@@ -74,6 +82,9 @@ final class CompanionModel: ObservableObject {
     }
 
     func startFocus() {
+        pausedRemaining = nil
+        UserDefaults.standard.removeObject(forKey: "pausedFocus")
+        remaining = 25 * 60
         focusEnd = Date().addingTimeInterval(25 * 60)
         UserDefaults.standard.set(focusEnd, forKey: "focusEnd")
         act("focus", text: "Let's make a little progress together.")
@@ -81,9 +92,32 @@ final class CompanionModel: ObservableObject {
 
     func stopFocus() {
         focusEnd = nil
+        pausedRemaining = nil
         remaining = 0
+        UserDefaults.standard.removeObject(forKey: "pausedFocus")
         UserDefaults.standard.removeObject(forKey: "focusEnd")
         act("idle", text: "A pause is lovely, too.")
+    }
+
+    func pauseFocus() {
+        guard let end = focusEnd else { return }
+        let seconds = max(0, Int(ceil(end.timeIntervalSinceNow)))
+        guard seconds > 0 else { tick(); return }
+        remaining = seconds
+        pausedRemaining = seconds
+        focusEnd = nil
+        UserDefaults.standard.set(seconds, forKey: "pausedFocus")
+        UserDefaults.standard.removeObject(forKey: "focusEnd")
+        act("idle", text: "Take a breath. I'll keep your place.")
+    }
+
+    func resumeFocus() {
+        guard let seconds = pausedRemaining else { return }
+        focusEnd = Date().addingTimeInterval(Double(seconds))
+        pausedRemaining = nil
+        UserDefaults.standard.removeObject(forKey: "pausedFocus")
+        UserDefaults.standard.set(focusEnd, forKey: "focusEnd")
+        act("focus", text: "Ready when you are. ♡")
     }
 }
 
@@ -98,6 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 560),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
+        panel.title = "TinyMe Companion"
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = .floating
@@ -117,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         status.button?.toolTip = "TinyMe — a little company"
         let menu = NSMenu()
         menu.addItem(withTitle: "Show TinyMe", action: #selector(show), keyEquivalent: "")
+        menu.addItem(withTitle: "Open Dashboard", action: #selector(openDashboard), keyEquivalent: "")
         menu.addItem(withTitle: "Hide TinyMe", action: #selector(hide), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit TinyMe", action: #selector(quit), keyEquivalent: "q")
@@ -127,6 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc func show() { clampPosition(); panel.orderFrontRegardless() }
+    @objc func openDashboard() { model.dashboard = true; show() }
     @objc func hide() { panel.orderOut(nil) }
     @objc func quit() { NSApp.terminate(nil) }
     @objc func screenChanged() { clampPosition() }

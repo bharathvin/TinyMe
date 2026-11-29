@@ -50,6 +50,7 @@ struct CompanionView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("A little company.").font(.system(size: 19, weight: .bold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.8)
                     Text("One small thing at a time.").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -60,15 +61,23 @@ struct CompanionView: View {
             HStack {
                 Label("Focus together", systemImage: "sparkles").font(.system(size: 13, weight: .semibold))
                 Spacer()
-                if model.focusEnd != nil {
+                if model.hasFocus {
                     Text(String(format: "%02d:%02d", model.remaining / 60, model.remaining % 60))
                         .monospacedDigit().font(.system(size: 16, weight: .medium, design: .rounded))
                 }
             }
-            Button(model.focusEnd == nil ? "Start a cozy 25 minutes" : "End focus session") {
-                if model.focusEnd == nil { model.startFocus() } else { model.stopFocus() }
-                model.dashboard = false
-            }.buttonStyle(.borderedProminent).controlSize(.large)
+            if model.hasFocus {
+                HStack {
+                    Button(model.pausedRemaining == nil ? "Pause" : "Resume") {
+                        if model.pausedRemaining == nil { model.pauseFocus() } else { model.resumeFocus() }
+                    }.buttonStyle(.borderedProminent)
+                    Button("End session") { model.stopFocus() }.buttonStyle(.bordered)
+                    if model.pausedRemaining != nil { Text("Paused").font(.caption).foregroundStyle(.secondary) }
+                }
+            } else {
+                Button("Start a cozy 25 minutes") { model.startFocus() }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+            }
             HStack {
                 Label("Water break", systemImage: "drop").font(.system(size: 13, weight: .semibold))
                 Spacer()
@@ -96,7 +105,9 @@ struct CompanionView: View {
                 Button("Goodbye") { model.act("wave", text: "You did enough today. See you soon. ♡", seconds: 12); model.dashboard = false }
             }.buttonStyle(.borderless).font(.caption)
         }
+        .frame(width: 260, alignment: .leading)
         .padding(20)
+        .environment(\.colorScheme, .light)
         .background(cream, in: RoundedRectangle(cornerRadius: 24))
         .overlay(RoundedRectangle(cornerRadius: 24).stroke(ink.opacity(0.1)))
         .shadow(color: ink.opacity(0.12), radius: 10, y: 4)
