@@ -113,6 +113,27 @@ struct CompanionSettingsView: View {
                     }
                     toggle("Gentler movement", detail: "Use still poses and stop wandering. Also respects Mac Reduce Motion.", binding: $model.reduceMotion)
                 }
+                section("Together time", symbol: "heart.circle") {
+                    toggle("Invite a little friend", detail: "Off by default. Pair your current character with a cat or dog. Turning this off returns to one companion.", binding: Binding(get: { model.preferences.friendship }, set: { enabled in
+                        if enabled && library.hasSavedArtwork { library.enabled = true }
+                        model.preferences.friendship = enabled
+                    }))
+                    if model.preferences.friendship {
+                        row("Your little friend", detail: "A built-in pixel pet. Your current character stays yours.") {
+                            Picker("Friend pet", selection: $model.preferences.friendPet) {
+                                Text("Little dog").tag("dog"); Text("Little cat").tag("cat")
+                            }.labelsHidden().frame(width: 160)
+                        }
+                        toggle("Little games together", detail: "A throwable ball, fetching and occasional shared happy moments. Pauses for focus, reminders and quiet time.", binding: $model.preferences.sharedPlay)
+                        HStack {
+                            Button("Toss a ball") { model.tossBall?() }
+                            Button("High-five together") { model.sharedHighFive?() }
+                        }.disabled(!model.preferences.sharedPlay || model.isQuiet || model.currentReminder != nil || model.focusEnd != nil || model.reduceMotion)
+                        Text(model.friendshipStatus).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text("Drag the little ball on your desktop and release to throw. Your pet brings it back. Both friends stay on the current display.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 section("Little words & sounds", symbol: "bubble.left.and.text.bubble.right") {
                     toggle("Tiny sound effects", detail: "Original soft chirps for pickup, landings, tiny tears and happy giggles. Respects quiet time and Quiet focus.", binding: $model.preferences.interactionSounds)
                     toggle("Playful landings", detail: "Release to fall to the desktop floor. Higher drops bring a brief teary pout. Gentler movement settles immediately.", binding: $model.preferences.dropReactions)
@@ -129,20 +150,20 @@ struct CompanionSettingsView: View {
                     row("Hear a tiny chirp", detail: "Uses Inside voice volume and your quiet settings.") {
                         Button("Try chirp") { model.interactionSound?(.pickup) }
                     }
-                    toggle("Idle chatter", detail: "Friendly greeting and picked-up bubbles. Reminder text always stays on.", binding: $model.preferences.idleBubbles)
+                    toggle("Little bubbles", detail: "Clicked greetings and picked-up bubbles. Reminder text always stays on.", binding: $model.preferences.idleBubbles)
                     row("A little hello", detail: "Your greeting bubble. Leave blank for quiet.") {
                         TextField("Hey 👋", text: $model.preferences.greeting).textFieldStyle(.roundedBorder).frame(width: 200).accessibilityLabel("Greeting bubble")
                     }
                     row("When picked up", detail: "Something playful while you drag the character.") {
                         TextField("Whee! ✨", text: $model.preferences.pickup).textFieldStyle(.roundedBorder).frame(width: 200).accessibilityLabel("Picked-up bubble")
                     }
-                    toggle("Say hello out loud", detail: "An occasional greeting, with at least 90 seconds between sounds.", binding: $model.greetingSound)
+                    toggle("Say hello out loud", detail: "Say your greeting only when you click the companion. Never during idle walks or reminders.", binding: $model.greetingSound)
                     row("Inside voice", detail: "Greeting and tiny sound effects volume.") {
                         slider($model.preferences.volume, range: 0...1, step: 0.05, text: "\(Int(model.preferences.volume * 100))%", label: "Sound volume")
                     }
                     row("Greeting sound", detail: model.preferences.customSoundPath == nil ? "A soft hey using the Mac’s voice." : "Your personal sound is selected.") {
                         HStack {
-                            Button("Play") { model.speakGreeting?(true) }
+                            Button("Play") { model.speakGreeting?(.preview) }
                             Button("Choose sound…") { model.chooseSound?() }
                         }.buttonStyle(.bordered)
                     }

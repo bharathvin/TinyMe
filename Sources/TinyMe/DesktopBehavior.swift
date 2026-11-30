@@ -10,7 +10,7 @@ final class GreetingVoice {
     private var lastSpoken = Date.distantPast
     private var player: AVAudioPlayer?
     func sayHey(preview: Bool = false, volume: Double = 0.35, clip: String? = nil) {
-        guard preview || (!speaker.isSpeaking && player?.isPlaying != true && Date().timeIntervalSince(lastSpoken) > 90) else { return }
+        guard preview || (!speaker.isSpeaking && player?.isPlaying != true && Date().timeIntervalSince(lastSpoken) > 1.5) else { return }
         if preview { speaker.stopSpeaking(at: .immediate); player?.stop() }
         if let clip, let custom = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: clip)) {
             custom.volume = Float(volume); player = custom; custom.play(); lastSpoken = Date(); return
@@ -47,7 +47,6 @@ final class DesktopWanderer {
     private var plan: WanderPlan?
     private var schedule = IdleBehaviorSchedule(now: Date())
     private var anchorX: Double
-    private var nextGreeting = Date().addingTimeInterval(360)
     private let canWalk: () -> Bool
     private let playfulActions: () -> [String]
     private var lastPlayful: String?
@@ -123,10 +122,7 @@ final class DesktopWanderer {
                 previewActive = false
                 schedule.finishedStroll(at: now)
                 if model.preferences.walkLength == .long { schedule.rest(at: now, for: Double.random(in: 45...85)) }
-                // Audio remains strictly opt-in and much less frequent than strolls.
-                if model.voiceAllowed && now >= nextGreeting {
-                    nextGreeting = now.addingTimeInterval(360); model.sayHello()
-                }
+
             }
             return
         }

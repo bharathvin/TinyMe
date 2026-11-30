@@ -45,7 +45,7 @@ On the development M5 Mac, the isolated installation, 1024-pixel local cat creat
 
 A six-cell animation sheet was generated and extracted, but visual review found invented accessories. Prompts were subsequently narrowed to each activity. A complete 16-action local pack and all 15 subject/style combinations have not been visually qualified. The photo-to-plush test also invented glasses, so accessory instructions were refined. Likeness and motion quality remain experimental. The existing reviewed personal pack was preserved.
 
-Run `swift test` for the 48 routine, movement, preference, studio-recipe and mocked OpenAI checks. Run `swift scripts/check-studio-assets.swift` to check all fifteen public style/default assets for grid dimensions, alpha at cell corners and visible foregrounds. These are structural checks, not a substitute for visual review.
+Run `swift test` for the 53 routine, movement, preference, studio-recipe and mocked OpenAI checks. Run `swift scripts/check-studio-assets.swift` to check all fifteen public style/default assets for grid dimensions, alpha at cell corners and visible foregrounds. These are structural checks, not a substitute for visual review.
 
 New packs now include a seventeenth action, **Little tears**, with a brief pout and recovery. Existing 16-action packs remain compatible: TinyMe uses the pickup expression plus lightweight tear accents when no teary sheet is present. The original reviewed artwork is preserved.
 

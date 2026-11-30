@@ -19,6 +19,9 @@ public struct CompanionPreferences: Codable, Equatable {
     public var walkLength: WalkLength = .long
     public var playfulMoments = true
     public var petting = true
+    public var friendship = false
+    public var friendPet = "dog"
+    public var sharedPlay = true
     public var walkSpeed = 30.0
     public var reduceMotion = false
     public var idleBubbles = true
@@ -53,12 +56,13 @@ public struct CompanionPreferences: Codable, Equatable {
         volume = volume.isFinite ? min(1, max(0, volume)) : 0.35
         quietStart = min(1439, max(0, quietStart)); quietEnd = min(1439, max(0, quietEnd))
         if ![5, 10, 15, 30].contains(snoozeMinutes) { snoozeMinutes = 10 }
+        if !["cat", "dog"].contains(friendPet) { friendPet = "dog" }
         nickname = String(nickname.prefix(24))
         greeting = String(greeting.prefix(100)); pickup = String(pickup.prefix(100))
     }
 
     private enum CodingKeys: String, CodingKey {
-        case nickname, characterScale, opacity, wandering, walkLength, playfulMoments, petting, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
+        case nickname, characterScale, opacity, wandering, walkLength, playfulMoments, petting, friendship, friendPet, sharedPlay, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
         case interactionSounds, dropReactions, greetingSound, volume, customSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
         case keepAbove, allDesktops, showName, accent
     }
@@ -72,6 +76,9 @@ public struct CompanionPreferences: Codable, Equatable {
         walkLength = WalkLength(rawValue: try c.decodeIfPresent(String.self, forKey: .walkLength) ?? "") ?? .long
         playfulMoments = try c.decodeIfPresent(Bool.self, forKey: .playfulMoments) ?? playfulMoments
         petting = try c.decodeIfPresent(Bool.self, forKey: .petting) ?? petting
+        friendship = try c.decodeIfPresent(Bool.self, forKey: .friendship) ?? friendship
+        friendPet = try c.decodeIfPresent(String.self, forKey: .friendPet) ?? friendPet
+        sharedPlay = try c.decodeIfPresent(Bool.self, forKey: .sharedPlay) ?? sharedPlay
         walkSpeed = try c.decodeIfPresent(Double.self, forKey: .walkSpeed) ?? walkSpeed
         reduceMotion = try c.decodeIfPresent(Bool.self, forKey: .reduceMotion) ?? reduceMotion
         idleBubbles = try c.decodeIfPresent(Bool.self, forKey: .idleBubbles) ?? idleBubbles

@@ -43,7 +43,7 @@ final class CompanionModel: ObservableObject {
     @Published var bubbleHovered = false
     @Published var bubbleSide: BubblePlacement.Side = .above
     private var quickMenuUntil: Date?
-    @Published var message: String? = "Hello, little world. ♡"
+    @Published var message: String?
     @Published var activity = "idle"
     @Published var focusEnd: Date?
     @Published var remaining = 0
@@ -58,6 +58,10 @@ final class CompanionModel: ObservableObject {
     var resetPlacement: (() -> Void)?
     var previewWalk: (() -> Void)?
     var previewLift: (() -> Void)?
+    var tossBall: (() -> Void)?
+    var sharedHighFive: (() -> Void)?
+    @Published var friendshipPlaying = false
+    @Published var friendshipStatus = "Enable together time to invite a pet."
     var visibilityChanged: (() -> Void)?
     var preferencesChanged: (() -> Void)?
     @Published var homeSection: HomeSection = .reminders
@@ -78,7 +82,7 @@ final class CompanionModel: ObservableObject {
     var interactionSound: ((InteractionSounds.Cue) -> Void)?
     @Published var isFalling = false
     @Published var interactionText: String?
-    var speakGreeting: ((Bool) -> Void)?
+    var speakGreeting: ((GreetingTrigger) -> Void)?
     @Published var reactionActivity: String?
     var reactionStarted = Date()
     @Published var locomotionActivity: String?
@@ -88,7 +92,7 @@ final class CompanionModel: ObservableObject {
     var isQuiet: Bool { (quietUntil?.timeIntervalSinceNow ?? 0) > 0 || preferences.isQuiet(at: Date()) }
     var voiceAllowed: Bool { greetingSound && !isQuiet && !(preferences.muteDuringFocus && focusEnd != nil) }
     var displayActivity: String { isDragging || isFalling ? "dragged" : (reactionActivity ?? locomotionActivity ?? activity) }
-    var canBePlayful: Bool { !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && !isFalling && reactionActivity == nil && currentReminder == nil && focusEnd == nil && activity == "idle" }
+    var canBePlayful: Bool { !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && !isFalling && !friendshipPlaying && reactionActivity == nil && currentReminder == nil && focusEnd == nil && activity == "idle" }
     var canWander: Bool { wandering && canBePlayful }
     var visibleMessage: String? {
         if let reminder = currentReminder { return reminder.title }
@@ -112,6 +116,7 @@ final class CompanionModel: ObservableObject {
     }
     var hasBubble: Bool { dashboard || visibleMessage != nil }
     func toggleQuickMenu() {
+        sayHello()
         react("happy", seconds: 2)
         guard currentReminder == nil else { return }
         dashboard.toggle(); quickMenuUntil = dashboard ? Date().addingTimeInterval(12) : nil
@@ -161,7 +166,6 @@ final class CompanionModel: ObservableObject {
         routine.evaluate(now: now)
         if oldPending.isEmpty && !routine.pending.isEmpty {
             dashboard = false; reactionActivity = nil; reactionEnds = nil; interactionText = nil
-            speakGreeting?(false)
         }
         if oldPending != routine.pending || oldSnoozed != routine.snoozed || Int(now.timeIntervalSince1970) % 30 == 0 {
             saveRoutine()
@@ -235,11 +239,11 @@ final class CompanionModel: ObservableObject {
         interactionSound?(.giggle)
     }
     func sayHello() {
-        guard currentReminder == nil, Date().timeIntervalSince(lastHello) > 90 else { return }
+        guard Date().timeIntervalSince(lastHello) > 1.5 else { return }
         lastHello = Date()
         message = preferences.idleBubbles && !preferences.greeting.isEmpty ? preferences.greeting : nil
         actionEnds = Date().addingTimeInterval(3)
-        speakGreeting?(false)
+        speakGreeting?(.click)
     }
 
     func upsert(_ reminder: RoutineReminder) {
@@ -267,7 +271,6 @@ final class CompanionModel: ObservableObject {
         routine.pending.append(ReminderMoment(title: "Drink water 💧", kind: .water, due: Date()))
         reactionActivity = nil; reactionEnds = nil
         saveRoutine(); tick()
-        speakGreeting?(false)
     }
 
     func finishReminder(celebrate: Bool = true) {
@@ -348,6 +351,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var dropPlan: DropPlan?
     private var dropTimer: AnyCancellable?
     var wanderer: DesktopWanderer?
+    var friendshipController: FriendshipController?
     private var lastPositionSave = Date.distantPast
     private var presentationChanges: AnyCancellable?
     private var resizeScheduled = false
@@ -362,9 +366,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.openRoutine = { [weak self] in self?.showRoutine() }
         model.openStudio = { [weak self] in self?.showStudio() }
         model.openSettings = { [weak self] in self?.showSettings() }
-        model.speakGreeting = { [weak self] preview in
-            guard let self, preview || self.model.voiceAllowed else { return }
-            self.voice.sayHey(preview: preview, volume: self.model.preferences.volume, clip: self.model.preferences.customSoundPath)
+        model.speakGreeting = { [weak self] trigger in
+            guard let self, GreetingPolicy.allows(trigger, enabled: self.model.greetingSound, quiet: self.model.isQuiet,
+                focusMuted: self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else { return }
+            self.voice.sayHey(preview: trigger == .preview, volume: self.model.preferences.volume, clip: self.model.preferences.customSoundPath)
         }
         model.interactionSound = { [weak self] cue in
             guard let self, self.model.preferences.interactionSounds, !self.model.isQuiet,
@@ -428,6 +433,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !character.hasArtwork { return ["curious", "happy"] }
             return ["curious", "happy", "stretch", "wave"].filter { character.frames[$0] != nil }
         })
+        friendshipController = FriendshipController(model: model, owner: panel, library: character,
+            stopWalking: { [weak self] in self?.wanderer?.rest(for: 20) })
+        model.tossBall = { [weak self] in self?.friendshipController?.toss() }
+        model.sharedHighFive = { [weak self] in self?.friendshipController?.highFive() }
         model.previewWalk = { [weak self] in
             guard let self else { return }
             self.model.dashboard = false
