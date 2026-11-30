@@ -1,11 +1,35 @@
 import AppKit
 import SwiftUI
 import Combine
+import RoutineCore
 
 @main
 enum TinyMeApp {
     @MainActor static func main() {
         let app = NSApplication.shared
+        // Optional local import. Personal routine files are never bundled with the app.
+        let arguments = CommandLine.arguments
+        if let index = arguments.firstIndex(of: "--import-routine"), arguments.indices.contains(index + 1) {
+            do {
+                let data = try Data(contentsOf: URL(fileURLWithPath: arguments[index + 1]))
+                let imported = try JSONDecoder().decode([RoutineReminder].self, from: data)
+                guard imported.allSatisfy({ !$0.title.isEmpty && (0...23).contains($0.hour) && (0...59).contains($0.minute) && !$0.weekdays.isEmpty && $0.weekdays.isSubset(of: Set(1...7)) }) else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                let saved = UserDefaults.standard.data(forKey: "routine.v1")
+                var routine = saved.flatMap { try? JSONDecoder().decode(RoutineState.self, from: $0) } ?? RoutineState()
+                for var value in imported {
+                    value.updatedAt = Date()
+                    if let existing = routine.reminders.firstIndex(where: { $0.id == value.id }) { routine.reminders[existing] = value }
+                    else { routine.reminders.append(value) }
+                }
+                UserDefaults.standard.set(try JSONEncoder().encode(routine), forKey: "routine.v1")
+            } catch {
+                let alert = NSAlert(); alert.messageText = "This routine couldn't be imported."
+                alert.informativeText = "Your existing reminders are unchanged. Check the file and try again."
+                alert.runModal()
+            }
+        }
         let delegate = AppDelegate()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
@@ -22,6 +46,11 @@ final class CompanionModel: ObservableObject {
     @Published var pausedRemaining: Int?
     var hasFocus: Bool { focusEnd != nil || pausedRemaining != nil }
     @Published var waterDue: Date?
+    @Published var routine: RoutineState
+    var openRoutine: (() -> Void)?
+    var openStudio: (() -> Void)?
+    var currentReminder: ReminderMoment? { routine.pending.first }
+    var waitingCount: Int { routine.pending.count }
     @Published var reduceMotion: Bool {
         didSet { UserDefaults.standard.set(reduceMotion, forKey: "reduceMotion") }
     }
@@ -34,6 +63,10 @@ final class CompanionModel: ObservableObject {
     init() {
         reduceMotion = UserDefaults.standard.bool(forKey: "reduceMotion")
         sweater = UserDefaults.standard.integer(forKey: "sweater")
+        if let data = UserDefaults.standard.data(forKey: "routine.v1"),
+           let saved = try? JSONDecoder().decode(RoutineState.self, from: data) {
+            routine = saved
+        } else { routine = RoutineState() }
         waterDue = UserDefaults.standard.object(forKey: "waterDue") as? Date
         focusEnd = UserDefaults.standard.object(forKey: "focusEnd") as? Date
         if focusEnd == nil, let paused = UserDefaults.standard.object(forKey: "pausedFocus") as? Int, paused > 0 {
@@ -48,21 +81,33 @@ final class CompanionModel: ObservableObject {
 
     func tick() {
         let now = Date()
+        let oldPending = routine.pending
+        let oldSnoozed = routine.snoozed
+        routine.evaluate(now: now)
+        if oldPending.isEmpty && !routine.pending.isEmpty { dashboard = false }
+        if oldPending != routine.pending || oldSnoozed != routine.snoozed || Int(now.timeIntervalSince1970) % 30 == 0 {
+            saveRoutine()
+        }
         if let end = focusEnd {
             remaining = max(0, Int(ceil(end.timeIntervalSince(now))))
             if remaining == 0 {
                 focusEnd = nil
                 UserDefaults.standard.removeObject(forKey: "focusEnd")
-                act("celebrate", text: "Lovely work. Time for a little stretch!", seconds: 12)
-            } else if actionEnds == nil { activity = "focus" }
+                if currentReminder == nil { act("celebrate", text: "Lovely work. Time for a little stretch!", seconds: 12) }
+            } else if actionEnds == nil && currentReminder == nil { activity = "focus" }
         }
         // A persisted due date is consumed once, including after sleep or relaunch.
         if let due = waterDue, due <= now {
             waterDue = nil
             UserDefaults.standard.removeObject(forKey: "waterDue")
-            act("water", text: "A little water break? 💧", seconds: 20)
+            routine.pending.append(ReminderMoment(title: "A little water break?", kind: .water, due: now))
+            saveRoutine()
         }
-        if let end = actionEnds, end <= now {
+        if let current = currentReminder {
+            activity = current.kind.activity
+            message = current.title
+            actionEnds = nil
+        } else if let end = actionEnds, end <= now {
             actionEnds = nil
             activity = focusEnd == nil ? "idle" : "focus"
             message = nil
@@ -70,9 +115,55 @@ final class CompanionModel: ObservableObject {
     }
 
     func act(_ name: String, text: String, seconds: Double = 5) {
+        guard currentReminder == nil else { return }
         activity = name
         message = text
         actionEnds = Date().addingTimeInterval(seconds)
+    }
+
+    func saveRoutine() {
+        if let data = try? JSONEncoder().encode(routine) { UserDefaults.standard.set(data, forKey: "routine.v1") }
+    }
+
+    func upsert(_ reminder: RoutineReminder) {
+        var value = reminder
+        value.title = value.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.title.isEmpty, !value.weekdays.isEmpty else { return }
+        value.updatedAt = Date()
+        if let index = routine.reminders.firstIndex(where: { $0.id == value.id }) { routine.reminders[index] = value }
+        else { routine.reminders.append(value) }
+        saveRoutine()
+    }
+
+    func deleteReminder(_ id: UUID) { routine.remove(id); saveRoutine(); refreshActivity() }
+    func toggleReminder(_ reminder: RoutineReminder) {
+        var value = reminder; value.enabled.toggle(); upsert(value)
+    }
+
+    func preview(_ kind: ReminderKind) {
+        dashboard = false
+        act(kind.activity, text: kind.title + " ♡", seconds: 12)
+    }
+
+    func finishReminder(celebrate: Bool = true) {
+        guard !routine.pending.isEmpty else { return }
+        routine.pending.removeFirst()
+        saveRoutine()
+        refreshActivity()
+        if currentReminder == nil && celebrate { act("celebrate", text: "A little care goes a long way. ♡") }
+    }
+
+    func snoozeReminder() {
+        routine.snoozeFirst(now: Date())
+        saveRoutine()
+        refreshActivity()
+        if currentReminder == nil { act("idle", text: "Of course. I'll be here in ten minutes.") }
+    }
+
+    private func refreshActivity() {
+        if let reminder = currentReminder { activity = reminder.kind.activity; message = reminder.title }
+        else { activity = focusEnd == nil ? "idle" : "focus"; message = nil }
+        actionEnds = nil
     }
 
     func scheduleWater(minutes: Double) {
@@ -124,11 +215,16 @@ final class CompanionModel: ObservableObject {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let model = CompanionModel()
+    let character = CharacterLibrary()
     var panel: NSPanel!
     var status: NSStatusItem!
+    var routineWindow: NSWindow?
+    var studioWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        model.openRoutine = { [weak self] in self?.showRoutine() }
+        model.openStudio = { [weak self] in self?.showStudio() }
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 560),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -139,7 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
-        panel.contentView = NSHostingView(rootView: CompanionView(model: model))
+        panel.contentView = NSHostingView(rootView: CompanionView(model: model, library: character))
         if let raw = UserDefaults.standard.string(forKey: "position") {
             panel.setFrameOrigin(NSPointFromString(raw))
         } else if let screen = NSScreen.main {
@@ -153,11 +249,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "Show TinyMe", action: #selector(show), keyEquivalent: "")
         menu.addItem(withTitle: "Open Dashboard", action: #selector(openDashboard), keyEquivalent: "")
+        menu.addItem(withTitle: "My Daily Routine…", action: #selector(showRoutine), keyEquivalent: ",")
+        menu.addItem(withTitle: "Character Studio…", action: #selector(showStudio), keyEquivalent: "")
         menu.addItem(withTitle: "Hide TinyMe", action: #selector(hide), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit TinyMe", action: #selector(quit), keyEquivalent: "q")
         for item in menu.items { item.target = self }
         status.menu = menu
+        let mainMenu = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "TinyMe")
+        for (title, action, key) in [("My Daily Routine…", #selector(showRoutine), ","), ("Character Studio…", #selector(showStudio), ""), ("Quit TinyMe", #selector(quit), "q")] {
+            let item = appMenu.addItem(withTitle: title, action: action, keyEquivalent: key)
+            item.target = self
+        }
+        appItem.submenu = appMenu
+        mainMenu.addItem(appItem)
+        // Standard edit actions make keyboard shortcuts work in reminder text fields.
+        let editItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Edit")
+        for (title, selector, key) in [("Undo", "undo:", "z"), ("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
+            editMenu.addItem(withTitle: title, action: Selector(selector), keyEquivalent: key)
+        }
+        editItem.submenu = editMenu; mainMenu.addItem(editItem); NSApp.mainMenu = mainMenu
         NotificationCenter.default.addObserver(self, selector: #selector(screenChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
@@ -167,6 +281,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func hide() { panel.orderOut(nil) }
     @objc func quit() { NSApp.terminate(nil) }
     @objc func screenChanged() { clampPosition() }
+    @objc func showRoutine() {
+        if routineWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 650),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            window.title = "TinyMe — My Daily Routine"
+            window.minSize = NSSize(width: 650, height: 520)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: RoutineView(model: model))
+            window.center()
+            routineWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        routineWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc func showStudio() {
+        if studioWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 690, height: 650),
+                                  styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+            window.title = "TinyMe — Character Studio"
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: CharacterStudio(library: character))
+            window.center(); studioWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        studioWindow?.makeKeyAndOrderFront(nil)
+    }
 
     func windowDidMove(_ notification: Notification) {
         UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "position")

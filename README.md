@@ -1,15 +1,21 @@
 # TinyMe
 
-A little you, living on your desktop. A native macOS companion built with SwiftUI and AppKit, with original animated vector artwork and no external dependencies.
+A little you, living on your desktop. A native macOS companion built with SwiftUI and AppKit, with a built-in character and support for imported personalized pixel-art animation packs. No external runtime dependencies.
 
-## First prototype
+## Current version
 
 - Transparent floating companion; drag the character to move, click to open its dashboard.
-- Breathing, blinking, waving, water, focus, and celebration poses.
-- Three sweater colors and quiet animations; respects the system Reduce Motion setting.
+- Softer chibi character with eye highlights, blush, breathing, blinking, and spring transitions.
+- Character Studio with local reference-photo storage, transparent PNG import, sprite-sheet animation import, pose previews, and ten-action completeness tracking.
+- Shared action directions keep the same full animation set available for each personalized character: idle, wave, water, meal, stretch, exercise, read, work, sleep, and celebrate.
+- Animated water, meal, stretch, exercise, reading, work, bedtime, waving, and personal reminder poses.
+- Daily routine editor: add/edit/delete reminder titles, times, animation types, and repeat weekdays.
+- Enable or pause individual reminders; disabled starter ideas are included.
+- A reminder queue with Done, Dismiss, and Snooze 10 minutes. Unhandled and snoozed reminders survive relaunch.
+- Three sweater colors for the built-in character and quiet animations; respects the system Reduce Motion setting.
 - Water reminders (30 minutes, with a preview and snooze).
 - A 25-minute focus timer with pause/resume; active and paused sessions are saved for relaunch.
-- Menu bar heart for Show, Open Dashboard, Hide, and Quit.
+- Menu bar heart for Show, Open Dashboard, My Daily Routine, Character Studio, Hide, and Quit. Command-comma opens the routine editor.
 - Settings and due dates saved on your Mac using UserDefaults. No accounts or network services.
 
 ## Requirements
@@ -26,7 +32,19 @@ Run `bash scripts/build-app.sh` in this folder. Open `build/TinyMe.app` in Finde
 
 ## Current limits
 
-This is an early prototype. The desktop character, dashboard layout, water preview, and focus start/pause/resume/end controls have been checked in the running app. Sleep/wake and monitor changes still need manual verification. Reminders animate only while the app is running and the Mac is awake. An overdue reminder is presented once on the next tick after wake/relaunch. No system notifications, photo avatars, calendar access, automatic meeting detection, or window climbing yet. Goodbye is a manual preview. The floating panel has a rectangular mouse region; transparent areas may intercept clicks.
+This is an early prototype. The character, dashboard, routine editor, reminder save, reading preview, water preview, focus controls, full sprite-pack import, seated work preview, and cozy bed preview have been checked in the running app. Physical sleep/wake and monitor changes still need manual verification. Reminders animate only while the app is running and the Mac is awake; this is not a wake-up alarm that wakes a sleeping Mac. Recurrences use the Mac's local time zone. Up to 24 hours of missed scheduled reminders are queued after wake/relaunch; older missed events are skipped. A spring DST gap moves that day's reminder to the next valid time, and a repeated fall time delivers once. No automatic photo-to-character generation, system notifications, calendar access, automatic meeting detection, or window climbing yet. The floating panel has a rectangular mouse region; transparent areas may intercept clicks.
+
+## Personalize the character
+
+Open Character Studio from the TinyMe menu or the dashboard. Choose a reference photo to save it locally. Image generation is a separate workflow, not automatically performed when selecting a photo. Import a transparent PNG for a single pose, or an animation folder for matching reminder actions. The pose picker previews all ten actions; the readiness count shows how many the pack contains. Missing actions use idle. Use original companion switches back without deleting imported artwork. Reference photos can be removed separately.
+
+Character Studio stores photos and artwork under `~/Library/Application Support/TinyMe/Character`, outside the source repository. The app does not upload them. The exportable character brief describes all ten actions without including the photo. See [character-packs.md](docs/character-packs.md) for the file format and [local-generation.md](docs/local-generation.md) for the local-generation investigation.
+
+## Set up your routine
+
+Click TinyMe, then My daily routine, or choose My Daily Routine from the heart menu. Add a reminder, write its title, choose an animation and time, select repeat days, and save. Preview plays the pose on the desktop without scheduling a reminder. Your active reminders appear first; paused reminders and ideas appear below them. A newly saved reminder starts at its next matching time. Click Done, Snooze, or Dismiss in a due reminder's bubble. If several are due, the next one appears after you handle the current one. Preview leaves a real due reminder undisturbed.
+
+Personal schedules live in macOS UserDefaults, not in this repository. Optional local JSON imports are supported at launch using `--import-routine /absolute/path/to/file.json`; the file must contain an array encoded as `RoutineReminder` values. Imports merge by ID, validate times/days, and take effect on a fresh app launch. Keep personal import files under the ignored `.local/` folder.
 
 ## Manual verification
 
@@ -37,9 +55,13 @@ This is an early prototype. The desktop character, dashboard layout, water previ
 5. Try quiet animations and macOS Reduce Motion.
 6. Move between monitors; disconnect a monitor and confirm the character remains reachable.
 
+## Automated checks
+
+Run `swift test`. Nine tests cover repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, and invalid frame paths/grids.
+
 ## Next milestones
 
-Refine animation and desktop hit testing; add editable reminders, accessible keyboard controls, onboarding and character customization, then prepare a signed/notarized distribution build.
+Stay focused on Mac: refine desktop hit testing and animation choreography; add launch at login, optional system notifications and onboarding, then prepare a signed/notarized distribution build. Local photo-guided generation needs a quality benchmark before integrating it. Mobile is future scope; portable PNG/JSON packs and identity-independent action directions can be reused, but there is no mobile app yet.
 
 ## GitHub
 

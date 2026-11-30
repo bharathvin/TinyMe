@@ -5,5 +5,9 @@ let package = Package(
     name: "TinyMe",
     platforms: [.macOS(.v13)],
     products: [.executable(name: "TinyMe", targets: ["TinyMe"])],
-    targets: [.executableTarget(name: "TinyMe")]
+    targets: [
+        .target(name: "RoutineCore"),
+        .executableTarget(name: "TinyMe", dependencies: ["RoutineCore"]),
+        .testTarget(name: "RoutineCoreTests", dependencies: ["RoutineCore"])
+    ]
 )
