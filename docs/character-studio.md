@@ -14,6 +14,10 @@ Choose **My photo**, **Little cat**, or **Little dog**. Pocket Pixels is selecte
 
 Style selection changes the generation instructions for both the portrait and every animation. A 3D-style portrait is a rendered PNG, not a rigged 3D model. Public style samples are original generic kitten artwork created with Codex's built-in image generation tool; they do not predict the local model's output quality. Prompts are in `studio-art-prompts.json`.
 
+## Creation providers
+
+Choose **OpenAI · cloud** to use your own key stored in macOS Keychain, or **On this Mac · local** to use the existing local engine. OpenAI uses GPT Image 2.6 Sunburst by default and sends the selected reference and prompt to OpenAI only after paid-request confirmation. Model access and billing are separate from ChatGPT. See [OpenAI setup](openai-generation.md) for instructions, security, cost and validation details. The local workflow below remains available.
+
 ## In the app
 
 1. Open Character Studio from TinyMe's menu.
@@ -29,7 +33,7 @@ Portraits use 768 or 1024 pixels. Animation sheets use six 512×512 cells in a 1
 
 ## Storage and privacy
 
-Photos, generation logs, recipes, downloads and creations live in `~/Library/Application Support/TinyMe`, outside the public repository. Local creation uses Hugging Face only to download model files; reference photos are passed to a local process. Original photo snapshots are retained with creation jobs. Removing the studio's saved reference does not delete earlier job folders. The most recent completed draft and its recipe are restored after relaunch; job files remain on disk until removed from the saved-creations folder. Use **Show saved creations** to inspect them.
+Local copies of photos, generation logs, recipes, downloads and creations live in `~/Library/Application Support/TinyMe`, outside the public repository. Local creation uses Hugging Face only to download model files; reference photos are passed to a local process. OpenAI creation sends the chosen reference and prompt to OpenAI after confirmation; output and local snapshots remain saved on the Mac. Original photo snapshots are retained with creation jobs. Removing the studio's saved reference does not delete earlier job folders. The most recent completed draft and its recipe are restored after relaunch; job files remain on disk until removed from the saved-creations folder. Use **Show saved creations** to inspect them.
 
 The isolated environment uses uv 0.11.3, Python 3.12 and MFLUX 0.24.0, with FLUX.2 Klein 4B at four-bit quantization. The setup script never uses sudo or modifies system Python. The app bundles no model weights. See [MFLUX's FLUX.2 guide](https://github.com/mflux-community/mflux/blob/main/src/mflux/models/flux2/README.md) for the underlying engine.
 
@@ -41,4 +45,4 @@ On the development M5 Mac, the isolated installation, 1024-pixel local cat creat
 
 A six-cell animation sheet was generated and extracted, but visual review found invented accessories. Prompts were subsequently narrowed to each activity. A complete 16-action local pack and all 15 subject/style combinations have not been visually qualified. The photo-to-plush test also invented glasses, so accessory instructions were refined. Likeness and motion quality remain experimental. The existing reviewed personal pack was preserved.
 
-Run `swift test` for the 17 routine, movement, preference and studio-recipe checks. Run `swift scripts/check-studio-assets.swift` to check all seven public style/default assets for grid dimensions, alpha at cell corners and visible foregrounds. These are structural checks, not a substitute for visual review.
+Run `swift test` for the 25 routine, movement, preference, studio-recipe and mocked OpenAI checks. Run `swift scripts/check-studio-assets.swift` to check all seven public style/default assets for grid dimensions, alpha at cell corners and visible foregrounds. These are structural checks, not a substitute for visual review.

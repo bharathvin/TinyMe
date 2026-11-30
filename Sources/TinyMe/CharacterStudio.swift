@@ -16,10 +16,15 @@ struct CharacterStudio: View {
     @State private var showImport = false
     @State private var creationPreview = false
     @State private var applied = false
+    @State private var keyInput = ""
+    @State private var confirmRemoveKey = false
+    @State private var useDesktopReference = false
+    @State private var showCloudConfirmation = false
+    @State private var cloudAnimations = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let ink = Color(red: 0.28, green: 0.24, blue: 0.33)
     private let accent = Color(red: 0.43, green: 0.34, blue: 0.64)
-    private var canCreate: Bool { generator.ready && !generator.busy && (recipe.subject != .person || library.reference != nil) }
+    private var canCreate: Bool { generator.canGenerate && !generator.busy && !generator.checkingAccess && (recipe.subject != .person || library.reference != nil || (useDesktopReference && library.hasArtwork)) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,6 +33,7 @@ struct CharacterStudio: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 22) {
+                            generationCard.id("provider")
                             subjectCard
                             styles
                             personalTouches
@@ -35,7 +41,7 @@ struct CharacterStudio: View {
                             importCard
                         }.padding(26)
                     }.onChange(of: showSetup) { expanded in
-                        if expanded { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { proxy.scrollTo("engine", anchor: .bottom) } }
+                        if expanded { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { proxy.scrollTo(generator.provider == .openAI ? "provider" : "engine", anchor: generator.provider == .openAI ? .top : .bottom) } }
                     }
                 }.frame(maxWidth: .infinity)
                 Rectangle().fill(ink.opacity(0.08)).frame(width: 1)
@@ -49,9 +55,11 @@ struct CharacterStudio: View {
         .environment(\.colorScheme, .light)
         .onAppear {
             generator.refresh(); if library.reference == nil { recipe.subject = .cat }
+            useDesktopReference = library.hasArtwork
             if let pack = generator.packURL { do { try packPreview.previewPack(pack) } catch { generator.error = error.localizedDescription } }
             if generator.draft != nil { creationPreview = true }
         }
+        .onDisappear { keyInput = "" }
         .onChange(of: generator.draftURL) { _ in creationPreview = true; applied = false; pose = "idle" }
         .onChange(of: generator.packURL) { url in
             guard let url else { return }
@@ -59,11 +67,21 @@ struct CharacterStudio: View {
             catch { generator.error = error.localizedDescription }
         }
         .alert("A little help needed", isPresented: Binding(get: { library.error != nil || generator.error != nil }, set: { if !$0 { library.error = nil; generator.error = nil } })) {
-            Button("Open engine log") { generator.showLog() }
+            Button("Open local engine log") { generator.showLog() }
             Button("OK", role: .cancel) { library.error = nil; generator.error = nil }
         } message: { Text(library.error ?? generator.error ?? "") }
         .confirmationDialog("Remove your saved reference photo?", isPresented: $confirmRemove) {
             Button("Remove photo", role: .destructive) { library.removeReference() }
+        }
+        .confirmationDialog("Create with OpenAI?", isPresented: $showCloudConfirmation, titleVisibility: .visible) {
+            Button(cloudAnimations ? "Generate 16 sheets (paid)" : "Generate 1 image (paid)") {
+                if cloudAnimations { generator.animate() } else { startPortrait() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(cloudAnimations
+                 ? "TinyMe will send the approved draft character and its saved style instructions to OpenAI (\(generator.openAIModel.rawValue)) in up to 16 sequential paid image requests. No automatic retries. Stopping prevents later requests, but an image already being processed may still be billed."
+                 : "TinyMe will send \(recipe.subject == .person ? (useDesktopReference && library.hasArtwork ? "your current desktop character" : "your selected reference photo") : "your character description") and the selected style instructions to OpenAI (\(generator.openAIModel.rawValue)) for one paid image. API billing is separate from ChatGPT. Stopping may not prevent billing for a request already sent.")
         }
     }
 
@@ -76,7 +94,7 @@ struct CharacterStudio: View {
                 Text("A little you. A whole lot of personality.").font(.system(size: 12)).foregroundStyle(.secondary)
             }
             Spacer()
-            Label("Made on your Mac", systemImage: "lock.shield")
+            Label(generator.provider == .openAI ? "OpenAI · your API key" : "Made on your Mac", systemImage: generator.provider == .openAI ? "cloud" : "lock.shield")
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
                 .padding(.horizontal, 13).padding(.vertical, 9).background(.white.opacity(0.8), in: Capsule())
         }.padding(.horizontal, 28).padding(.vertical, 20).background(.white.opacity(0.5))
@@ -92,6 +110,50 @@ struct CharacterStudio: View {
                 Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private var generationCard: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Text("Choose your creation engine").font(.system(size: 15, weight: .bold, design: .rounded))
+            Picker("Creation engine", selection: $generator.provider) {
+                ForEach(GenerationProvider.allCases) { Text($0.title).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden()
+            if generator.provider == .openAI {
+                Picker("Image model", selection: $generator.openAIModel) {
+                    ForEach(OpenAIImageModel.allCases) { Text($0.title).tag($0) }
+                }.font(.system(size: 12))
+                Text(generator.openAIModel.rawValue).font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+                Text("Use your own OpenAI API account. Creating a portrait sends the selected photo or character reference to OpenAI. Cats and dogs send a description. Paid API usage is separate from ChatGPT.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 9) {
+                    SecureField(generator.hasAPIKey ? "Paste a replacement API key…" : "Paste your OpenAI API key…", text: $keyInput)
+                        .textFieldStyle(.roundedBorder).privacySensitive().accessibilityLabel("OpenAI API key")
+                    Button("Save in Keychain") {
+                        if generator.saveAPIKey(keyInput) { keyInput = "" }
+                    }.disabled(keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }.font(.system(size: 11))
+                HStack(spacing: 13) {
+                    Label(generator.hasAPIKey ? "Key saved on this Mac" : "No key saved", systemImage: "key.fill")
+                        .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                    if generator.hasAPIKey {
+                        Button(generator.checkingAccess ? "Checking…" : "Check model access") { generator.checkAccess() }.disabled(generator.checkingAccess)
+                        Button("Remove key") { confirmRemoveKey = true }.foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Link("Get an API key", destination: URL(string: "https://platform.openai.com/api-keys")!)
+                }.font(.system(size: 10)).buttonStyle(.borderless)
+                Text(generator.accessStatus).font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text("The access check doesn't create an image. Your key isn't saved in settings, logs or GitHub. The exact model used by this chat isn't exposed; matching results still needs review.")
+                    .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(generator.ready ? "Local engine installed. Photos stay on this Mac; there is no per-image API fee. Likeness and animation consistency are experimental." : "Use an Apple Silicon Mac with the local engine below. No API key or cloud image fee is needed; a large model download is required.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }.padding(16).studioCard().disabled(generator.busy || generator.checkingAccess)
+            .confirmationDialog("Remove your OpenAI API key from this Mac?", isPresented: $confirmRemoveKey, titleVisibility: .visible) {
+                Button("Remove saved key", role: .destructive) { generator.removeAPIKey(); keyInput = "" }
+                Button("Cancel", role: .cancel) {}
+            }
     }
 
     private var subjectCard: some View {
@@ -110,10 +172,12 @@ struct CharacterStudio: View {
             }.disabled(generator.busy)
             if recipe.subject == .person {
                 HStack(spacing: 15) {
-                    Button { library.chooseReference() } label: {
+                    Button { chooseStudioReference() } label: {
                         ZStack {
                             RoundedRectangle(cornerRadius: 13).fill(accent.opacity(0.06))
-                            if let photo = library.reference {
+                            if useDesktopReference && library.hasArtwork, let photo = library.image(for: "idle", time: 0, still: true) {
+                                Image(nsImage: photo).resizable().scaledToFit().frame(width: 76, height: 84)
+                            } else if let photo = library.reference {
                                 Image(nsImage: photo).resizable().scaledToFill().frame(width: 76, height: 84).clipped()
                             } else {
                                 Image(systemName: "person.crop.rectangle.badge.plus").font(.system(size: 26, weight: .light)).foregroundStyle(accent)
@@ -125,7 +189,7 @@ struct CharacterStudio: View {
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
                         Text("A clear face, good light, and your favorite outfit.\nJPG, PNG or HEIC · up to 20 MB").font(.system(size: 11)).foregroundStyle(.secondary)
                         HStack(spacing: 15) {
-                            Button(library.reference == nil ? "Upload my photo…" : "Change photo…") { library.chooseReference() }
+                            Button(library.reference == nil ? "Upload my photo…" : "Change photo…") { chooseStudioReference() }
                             if library.reference != nil { Button("Remove") { confirmRemove = true }.foregroundStyle(.secondary) }
                         }.font(.system(size: 11, weight: .semibold)).buttonStyle(.borderless)
                     }
@@ -141,6 +205,14 @@ struct CharacterStudio: View {
                             .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }.frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).padding(14).studioCard()
+            }
+            if recipe.subject == .person && library.hasArtwork {
+                Picker("Likeness reference", selection: $useDesktopReference) {
+                    Text("My uploaded photo").tag(false)
+                    Text("My current desktop character").tag(true)
+                }.font(.system(size: 11)).disabled(generator.busy)
+                Text(useDesktopReference ? "Uses the approved character currently on your desktop to preserve the face and design you already like." : "Uses your saved photo as the likeness reference.")
+                    .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -186,13 +258,15 @@ struct CharacterStudio: View {
                 DisclosureGroup("Quality & variations", isExpanded: $showAdvanced) {
                     VStack(alignment: .leading, spacing: 10) {
                         Picker("Detail", selection: $recipe.detailed) {
-                            Text("Quick look · 768 px").tag(false)
-                            Text("Finishing touch · 1024 px").tag(true)
+                            Text(generator.provider == .openAI ? "Medium quality · 1024 px" : "Quick look · 768 px").tag(false)
+                            Text(generator.provider == .openAI ? "High quality · 1024 px" : "Finishing touch · 1024 px").tag(true)
                         }
-                        HStack {
+                        if generator.provider == .local { HStack {
                             Text("Variation").font(.system(size: 11))
                             TextField("Seed", value: $recipe.seed, formatter: NumberFormatter()).frame(width: 85).textFieldStyle(.roundedBorder)
                             Button("Surprise me") { recipe.seed = Int.random(in: 1...999999) }.buttonStyle(.borderless)
+                        } } else {
+                            Text("OpenAI variations do not use a fixed seed. Each new creation is a separate paid request.").font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                         Text("Check likeness before creating animations. A new variation changes the result while keeping your style.").font(.system(size: 10)).foregroundStyle(.secondary)
                     }.padding(.top, 10)
@@ -240,6 +314,7 @@ struct CharacterStudio: View {
                 Text(creationPreview && generator.draft != nil ? "DRAFT" : "PREVIEW").font(.system(size: 9, weight: .bold)).padding(.horizontal, 8).padding(.vertical, 5).background(.white, in: Capsule())
             }
             if generator.draft != nil {
+                Text(generator.packURL == nil ? "Draft made with \(generator.draftEngineName)" : "Animations made with \(generator.packEngineName)").font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Picker("Preview", selection: $creationPreview) { Text("New creation").tag(true); Text("Preview choices").tag(false) }.pickerStyle(.segmented).font(.system(size: 11))
             }
             ZStack {
@@ -267,7 +342,7 @@ struct CharacterStudio: View {
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Button(applied ? "Using on my desktop ✓" : (generator.packURL == nil ? "Use this character" : "Use this animation pack")) { applyCreation() }.buttonStyle(.borderedProminent).disabled(generator.busy || applied)
                     if generator.packURL == nil {
-                        Button("Create 16 matching animations") { generator.animate() }.buttonStyle(.bordered).disabled(generator.busy)
+                        Button("Create 16 matching animations") { requestAnimations() }.buttonStyle(.bordered).disabled(generator.busy || !generator.canGenerate || generator.checkingAccess)
                         Text("Walking, working, water, bedtime and more. This takes longer than a portrait.").font(.system(size: 10)).foregroundStyle(.secondary)
                     }
                 }
@@ -317,14 +392,40 @@ struct CharacterStudio: View {
             }
             Spacer(minLength: 0)
             if generator.busy { Button(generator.installing ? "Installing engine…" : "Stop creation") { generator.cancel() }.buttonStyle(.bordered).disabled(generator.installing) }
-            else if !generator.ready {
+            else if !generator.canGenerate {
                 Button { showSetup = true } label: { Label("Set up to create", systemImage: "cpu") }.buttonStyle(.borderedProminent).controlSize(.large)
             } else {
-                Button { generator.create(reference: recipe.subject == .person ? library.root.appendingPathComponent("reference.png") : nil, recipe: recipe) } label: {
+                Button { requestPortrait() } label: {
                     Label(generator.draft == nil ? "Create my little companion" : "Create a new variation", systemImage: "sparkles")
                 }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!canCreate)
             }
         }.padding(.horizontal, 28).padding(.vertical, 17).frame(minHeight: 78).background(.white.opacity(0.75)).overlay(alignment: .top) { Divider().opacity(0.5) }
+    }
+
+    private func requestPortrait() {
+        if generator.provider == .openAI { cloudAnimations = false; showCloudConfirmation = true }
+        else { startPortrait() }
+    }
+    private func chooseStudioReference() {
+        let previous = library.reference
+        library.chooseReference()
+        if library.reference !== previous { useDesktopReference = false }
+    }
+    private func requestAnimations() {
+        if generator.provider == .openAI { cloudAnimations = true; showCloudConfirmation = true }
+        else { generator.animate() }
+    }
+    private func startPortrait() {
+        var approved: Data?
+        if recipe.subject == .person && useDesktopReference && library.hasArtwork {
+            guard let image = library.image(for: "idle", time: 0, still: true), let tiff = image.tiffRepresentation,
+                  let bitmap = NSBitmapImageRep(data: tiff), let png = bitmap.representation(using: .png, properties: [:]) else {
+                library.error = "The current character couldn't be used as a reference. Try selecting your uploaded photo."; return
+            }
+            approved = png
+        }
+        generator.create(reference: recipe.subject == .person ? library.root.appendingPathComponent("reference.png") : nil,
+                         recipe: recipe, approvedCharacter: approved)
     }
 
     private func applyCreation() {

@@ -1,12 +1,12 @@
 # TinyMe
 
-A little you, living on your desktop. A native macOS companion built with SwiftUI and AppKit, with built-in pixel pets, personalized animation packs, and optional on-device image generation. The basic app has no external runtime dependencies; local generation installs an isolated Python/MLX environment.
+A little you, living on your desktop. A native macOS companion built with SwiftUI and AppKit, with built-in pixel pets, personalized animation packs, and optional OpenAI or on-device image generation. The basic app and OpenAI integration have no third-party runtime dependencies; local generation installs an isolated Python/MLX environment.
 
 ## Current version
 
 - Transparent floating companion; drag the character to move, click to open its dashboard.
 - An original pixel-art cat by default, with a pixel dog alternative; gentle idle loops and small reactions.
-- Redesigned Character Studio: photo, cat or dog subjects; five styles (pixels, sticker, plush, 3D toy, clay); quality, outfit and variation controls; local creation, draft review, foreground removal and optional 16-action generation. PNG and animation-pack imports remain available.
+- Redesigned Character Studio: photo, cat or dog subjects; five styles (pixels, sticker, plush, 3D toy, clay); quality, outfit and variation controls; OpenAI/local provider selection, secure user-owned API keys in Keychain, draft review, foreground removal and optional 16-action generation. PNG and animation-pack imports remain available.
 - Shared action directions define 16 animations: idle, wave, water, meal, stretch, exercise, read, work, sleep, celebrate, happy, curious, dragged, landing, walk-right, and walk-left.
 - Animated water, meal, stretch, exercise, reading, work, bedtime, waving, and personal reminder poses.
 - Daily routine editor: add/edit/delete reminder titles, times, animation types, and repeat weekdays.
@@ -19,7 +19,7 @@ A little you, living on your desktop. A native macOS companion built with SwiftU
 - Water reminders (30 minutes, with a preview and snooze).
 - A 25-minute focus timer with pause/resume; active and paused sessions are saved for relaunch.
 - Menu bar heart for Show, Open Dashboard, My Daily Routine, Character Studio, Hide, and Quit. Command-comma opens the routine editor.
-- Settings and due dates saved on your Mac using UserDefaults. Model setup downloads files; generation runs locally without a cloud image API.
+- Settings and due dates saved on your Mac using UserDefaults. Choose local creation or paid OpenAI creation with your own API key; generated artwork is stored locally.
 
 ## Settings
 
@@ -43,9 +43,9 @@ This is an early prototype. The character, dashboard, routine editor, reminder s
 
 ## Personalize the character
 
-Open Character Studio from the TinyMe menu or dashboard. Choose My photo, Little cat or Little dog, then select Pocket Pixels, Paper Pop, Cloud Plush, Mini Muse or Clay Charm. Pixel art is the default. A built-in pixel cat/dog works immediately without generator setup. Local generation requires Apple Silicon and macOS 14+, an isolated engine installation, and a large first-run model download. Review the draft before applying it, then optionally create and review the 16-action pack. A 3D toy style produces rendered images, not a rigged 3D model.
+Open Character Studio from the TinyMe menu or dashboard. Choose My photo, Little cat or Little dog, then select Pocket Pixels, Paper Pop, Cloud Plush, Mini Muse or Clay Charm. Pixel art is the default. A built-in pixel cat/dog works immediately without generator setup. OpenAI creation uses a user-owned key stored in Keychain and explicit confirmation before paid requests. GPT Image 2.6 Sunburst is the default cloud model. The current desktop character or uploaded photo can be used as the likeness reference. Local generation remains available and requires Apple Silicon, macOS 14+, an isolated engine installation and a large first-run model download. Review the draft before applying it, then optionally create and review the 16-action pack. A 3D toy style produces rendered images, not a rigged 3D model.
 
-Photos and creations live under `~/Library/Application Support/TinyMe`, outside the public repository. Generation uses the photo locally. Manual transparent PNG and animation-folder imports are also supported. See [the studio guide](docs/character-studio.md) for simple instructions, storage details and quality limits, and [character-packs.md](docs/character-packs.md) for the animation format.
+Photos and creations live under `~/Library/Application Support/TinyMe`, outside the public repository. Local creation uses the photo on this Mac. OpenAI creation sends the selected reference and prompt to OpenAI only after confirmation. Manual transparent PNG and animation-folder imports are also supported. See [OpenAI setup](docs/openai-generation.md) and [the studio guide](docs/character-studio.md) for simple instructions, storage details and quality limits, and [character-packs.md](docs/character-packs.md) for the animation format.
 
 ## Set up your routine
 
@@ -64,7 +64,7 @@ Personal schedules live in macOS UserDefaults, not in this repository. Optional 
 
 ## Automated checks
 
-Run `swift test`. Seventeen tests cover repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, invalid frame paths/grids, bounded wandering, settings migration, quiet hours across midnight, subject/style propagation to all actions, person accessories, animal prompts and recipe persistence.
+Run `swift test`. Twenty-five tests cover repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, invalid frame paths/grids, bounded wandering, settings migration, quiet hours across midnight, subject/style propagation to all actions, person accessories, animal prompts, recipe persistence, mocked OpenAI requests, reference edits, API errors, cancellation and no automatic paid retries.
 
 ## Next milestones
 

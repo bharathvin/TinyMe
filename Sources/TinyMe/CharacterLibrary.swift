@@ -80,7 +80,7 @@ final class CharacterLibrary: ObservableObject {
     private func chooseImage(referencePhoto: Bool) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = referencePhoto ? [.png, .jpeg, .heic] : [.png]
-        panel.message = referencePhoto ? "Choose a clear photo of yourself. It stays on this Mac." : "Choose a transparent PNG character."
+        panel.message = referencePhoto ? "Choose a clear photo. This saves it locally; OpenAI creation sends the selected reference only after you confirm." : "Choose a transparent PNG character."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let data = try Data(contentsOf: url)
