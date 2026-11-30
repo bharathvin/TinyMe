@@ -1,6 +1,6 @@
 # Make TinyMe yours
 
-Open **Settings** from the menu bar heart, the character dashboard, or Command-comma. **Reminders** in the sidebar opens your schedule; **Settings** opens companion preferences. Character Studio stays available as a separate artwork tool.
+Open **Settings** from the menu bar heart, the compact character quick menu, or Command-comma. **Reminders** in the sidebar opens your schedule; **Settings** opens companion preferences. Character Studio stays available as a separate artwork tool.
 
 ## Included controls
 
@@ -26,3 +26,11 @@ Launch at login, a presentation-pause shortcut, per-reminder advance notice, and
 ## Verification
 
 The running app was checked for separate sidebar sections, live size changes, theme changes, quiet-hours fields, a reminder showing the chosen 15-minute snooze, saved settings after relaunch, and a drag followed by its landing pose. Test values were restored afterward. Unit tests cover settings defaults/migration, out-of-range values, quiet intervals across midnight, and movement bounds. Audio quality, imported-file playback, physical sleep/wake and external-monitor behavior still need manual checks.
+
+## Character clicks and quick actions
+
+A character click shows a happy reaction and a compact menu with Reminders, Studio, Settings and a focus control. More actions include a water timer, a wave, ending focus and hiding TinyMe. Click the character again, press Escape or use the close button to dismiss. The menu closes after about 12 seconds when the pointer is away. Scheduled reminders take priority over this menu.
+
+The character and popup use separate windows. A bubble appears above the character when there is room, below near the top edge, or beside it if vertical space is tight. Opening, closing or resizing a bubble cannot change the character window's origin. Wandering pauses immediately on mouse-down; actual dragging starts after six points of pointer movement measured in screen coordinates.
+
+Validation: repeated clicks, Escape dismissal, the Settings shortcut, reminder rendering and dismissal of the temporary water test were exercised in the running app. The character's saved vertical position remained unchanged. Placement tests cover top/bottom/side fallbacks, horizontal edges and secondary displays with negative coordinates. Physical monitor reconnection and dragging between screens still need manual verification.

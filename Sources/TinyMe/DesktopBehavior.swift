@@ -66,10 +66,7 @@ final class DesktopWanderer {
         let width = 210 * model.preferences.characterScale
         let characterRect = NSRect(x: (340 - width) / 2, y: model.characterBottom,
                                    width: width, height: 205 * model.preferences.characterScale)
-        let cardBottom = characterRect.maxY + 8
-        let cardRect = NSRect(x: 10, y: cardBottom, width: 320, height: max(0, panel.frame.height - cardBottom))
-        let overCard = (model.dashboard || model.visibleMessage != nil) && cardRect.contains(point)
-        panel.ignoresMouseEvents = !model.isDragging && !characterRect.contains(point) && !overCard
+        panel.ignoresMouseEvents = !model.isDragging && !model.pointerDown && !characterRect.contains(point)
         guard model.canWander, canWalk(), panel.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             plan = nil
             if model.locomotionActivity != nil { model.locomotionActivity = nil }

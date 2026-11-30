@@ -39,6 +39,10 @@ enum TinyMeApp {
 @MainActor
 final class CompanionModel: ObservableObject {
     @Published var dashboard = false
+    @Published var pointerDown = false
+    @Published var bubbleHovered = false
+    @Published var bubbleSide: BubblePlacement.Side = .above
+    private var quickMenuUntil: Date?
     @Published var message: String? = "Hello, little world. ♡"
     @Published var activity = "idle"
     @Published var focusEnd: Date?
@@ -77,7 +81,7 @@ final class CompanionModel: ObservableObject {
     var isQuiet: Bool { (quietUntil?.timeIntervalSinceNow ?? 0) > 0 || preferences.isQuiet(at: Date()) }
     var voiceAllowed: Bool { greetingSound && !isQuiet && !(preferences.muteDuringFocus && focusEnd != nil) }
     var displayActivity: String { reactionActivity ?? locomotionActivity ?? activity }
-    var canWander: Bool { wandering && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && reactionActivity == nil && currentReminder == nil && activity == "idle" }
+    var canWander: Bool { wandering && !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && reactionActivity == nil && currentReminder == nil && activity == "idle" }
     var visibleMessage: String? {
         if let reminder = currentReminder { return reminder.title }
         if isDragging { return preferences.idleBubbles && !preferences.pickup.isEmpty ? preferences.pickup : nil }
@@ -85,10 +89,22 @@ final class CompanionModel: ObservableObject {
     }
     var characterBottom: Double { preferences.showName ? 30 : 0 }
     var overlayHeight: Double {
-        let base = characterBottom + 205 * preferences.characterScale + 16
-        if dashboard { return base + 316 }
-        if let text = visibleMessage { return base + (currentReminder != nil ? 220 : (text.count > 35 ? 140 : 90)) }
-        return base
+        characterBottom + 205 * preferences.characterScale + 16
+    }
+    var bubbleHeight: Double {
+        if dashboard { return 176 }
+        let text = visibleMessage ?? ""
+        let font = NSFont.systemFont(ofSize: currentReminder == nil ? 13 : 15, weight: .semibold)
+        let textHeight = ceil((text as NSString).boundingRect(with: NSSize(width: 245, height: 2000),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]).height)
+        let controls: Double = currentReminder == nil ? 66 : 142 + (waitingCount > 1 ? 24 : 0)
+        return max(80, textHeight + controls)
+    }
+    var hasBubble: Bool { dashboard || visibleMessage != nil }
+    func toggleQuickMenu() {
+        react("happy", seconds: 2)
+        guard currentReminder == nil else { return }
+        dashboard.toggle(); quickMenuUntil = dashboard ? Date().addingTimeInterval(12) : nil
     }
     private var reactionEnds: Date?
     private var lastHello = Date.distantPast
@@ -127,6 +143,7 @@ final class CompanionModel: ObservableObject {
 
     func tick() {
         let now = Date()
+        if dashboard, !bubbleHovered, let until = quickMenuUntil, until <= now { dashboard = false; quickMenuUntil = nil }
         if let end = quietUntil, end <= now { quietUntil = nil }
         if !isDragging, let end = reactionEnds, end <= now { reactionActivity = nil; reactionEnds = nil }
         let oldPending = routine.pending
@@ -299,6 +316,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var presentationChanges: AnyCancellable?
     private var resizeScheduled = false
     var panel: NSPanel!
+    var bubblePanel: NSPanel!
     var status: NSStatusItem!
     var routineWindow: NSWindow?
     var studioWindow: NSWindow?
@@ -328,6 +346,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
         panel.contentView = NSHostingView(rootView: CompanionView(model: model, library: character))
+        let moments = LittleMomentPanel(contentRect: NSRect(x: 0, y: 0, width: 320, height: model.bubbleHeight),
+                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        moments.dismiss = { [weak model] in model?.dashboard = false }
+        bubblePanel = moments
+        bubblePanel.title = "TinyMe Little Moments"
+        bubblePanel.isOpaque = false; bubblePanel.backgroundColor = .clear; bubblePanel.hasShadow = false
+        bubblePanel.hidesOnDeactivate = false
+        bubblePanel.contentView = NSHostingView(rootView: CompanionBubbleView(model: model))
         presentationChanges = model.objectWillChange.sink { [weak self] _ in
             guard let self, !self.resizeScheduled else { return }
             self.resizeScheduled = true
@@ -351,6 +377,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         clampPosition()
         panel.orderFrontRegardless()
+        updateBubblePosition()
         wanderer = DesktopWanderer(model: model, panel: panel) { [weak character] in
             guard let character else { return false }
             return !character.hasArtwork || (character.frames["walk-right"] != nil && character.frames["walk-left"] != nil)
@@ -365,7 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         status.button?.toolTip = "TinyMe — a little company"
         let menu = NSMenu()
         menu.addItem(withTitle: "Show TinyMe", action: #selector(show), keyEquivalent: "")
-        menu.addItem(withTitle: "Open Dashboard", action: #selector(openDashboard), keyEquivalent: "")
+        menu.addItem(withTitle: "Quick actions", action: #selector(openDashboard), keyEquivalent: "")
         menu.addItem(withTitle: "Reminders…", action: #selector(showRoutine), keyEquivalent: "")
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         menu.addItem(withTitle: "Character Studio…", action: #selector(showStudio), keyEquivalent: "")
@@ -394,11 +421,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
-    @objc func show() { model.companionVisible = true; clampPosition(); panel.orderFrontRegardless() }
+    @objc func show() { model.companionVisible = true; clampPosition(); panel.orderFrontRegardless(); updateBubblePosition() }
     @objc func openDashboard() { model.dashboard = true; show() }
-    @objc func hide() { model.companionVisible = false; panel.orderOut(nil) }
+    @objc func hide() { model.companionVisible = false; bubblePanel.orderOut(nil); panel.orderOut(nil) }
     @objc func quit() { NSApp.terminate(nil) }
-    @objc func screenChanged() { wanderer?.rest(for: 5); clampPosition() }
+    @objc func screenChanged() { wanderer?.rest(for: 5); clampPosition(); updateBubblePosition() }
     @objc func showRoutine() { showHome(.reminders) }
     @objc func showSettings() { showHome(.settings) }
     private func showHome(_ section: HomeSection) {
@@ -440,13 +467,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard panel != nil else { return }
         panel.level = model.preferences.keepAbove ? .floating : .normal
         panel.collectionBehavior = model.preferences.allDesktops ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
+        bubblePanel?.level = panel.level
+        bubblePanel?.collectionBehavior = panel.collectionBehavior
         wanderer?.rest(for: 3)
     }
     private func resizeOverlay() {
-        guard panel != nil, abs(panel.frame.height - model.overlayHeight) > 0.5 else { return }
-        var frame = panel.frame; frame.size.height = model.overlayHeight
-        panel.setFrame(frame, display: true)
-        clampPosition()
+        guard panel != nil else { return }
+        // Only appearance settings resize the character window. Opening a bubble cannot change its origin.
+        if abs(panel.frame.height - model.overlayHeight) > 0.5 {
+            var frame = panel.frame; frame.size.height = model.overlayHeight
+            panel.setFrame(frame, display: true); clampPosition()
+        }
+        updateBubblePosition()
+    }
+    private func updateBubblePosition() {
+        guard panel != nil, bubblePanel != nil else { return }
+        guard model.hasBubble, model.companionVisible, panel.isVisible else { bubblePanel.orderOut(nil); return }
+        guard let screen = panel.screen ?? NSScreen.main else { return }
+        let width = 210 * model.preferences.characterScale
+        let character = CGRect(x: panel.frame.midX - width / 2, y: panel.frame.minY + model.characterBottom,
+                               width: width, height: 205 * model.preferences.characterScale)
+        let placement = BubblePlacement.resolve(character: character, bubble: CGSize(width: 320, height: model.bubbleHeight), screen: screen.visibleFrame)
+        if model.bubbleSide != placement.side { model.bubbleSide = placement.side }
+        bubblePanel.setFrame(placement.frame, display: true)
+        bubblePanel.ignoresMouseEvents = !(model.dashboard || model.currentReminder != nil)
+        if !bubblePanel.isVisible { bubblePanel.orderFrontRegardless() }
+        // An explicitly clicked menu can take keyboard focus; scheduled reminders never interrupt typing.
+        if model.dashboard && !bubblePanel.isKeyWindow { bubblePanel.makeKeyAndOrderFront(nil) }
     }
     private func resetPosition() {
         guard let screen = panel.screen ?? NSScreen.main else { return }
@@ -469,6 +516,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) {
         guard (notification.object as? NSWindow) === panel else { return }
+        updateBubblePosition()
         guard Date().timeIntervalSince(lastPositionSave) >= 1 else { return }
         lastPositionSave = Date()
         UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "position")
@@ -487,32 +535,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 }
 
-// Only the visible character pad starts a window drag; dashboard buttons remain clickable.
+final class LittleMomentPanel: NSPanel {
+    var dismiss: (() -> Void)?
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func cancelOperation(_ sender: Any?) { dismiss?() }
+}
+
+// Only the visible character pad starts a window drag; quick action buttons remain clickable.
 struct DragPad: NSViewRepresentable {
+    var pressedChanged: (Bool) -> Void
     var clicked: () -> Void
     var dragBegan: () -> Void
     var dragEnded: () -> Void
     func makeNSView(context: Context) -> Pad { let view = Pad(); updateNSView(view, context: context); return view }
-    func updateNSView(_ view: Pad, context: Context) { view.clicked = clicked; view.dragBegan = dragBegan; view.dragEnded = dragEnded }
+    func updateNSView(_ view: Pad, context: Context) { view.pressedChanged = pressedChanged; view.clicked = clicked; view.dragBegan = dragBegan; view.dragEnded = dragEnded }
 
     final class Pad: NSView {
+        var pressedChanged: ((Bool) -> Void)?
         var clicked: (() -> Void)?
         var dragBegan: (() -> Void)?
         var dragEnded: (() -> Void)?
         var down: NSPoint?
-        override func mouseDown(with event: NSEvent) { down = event.locationInWindow }
+        override func mouseDown(with event: NSEvent) { down = NSEvent.mouseLocation; pressedChanged?(true) }
         override func mouseDragged(with event: NSEvent) {
             guard let start = down else { return }
-            if hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 4 {
+            let point = NSEvent.mouseLocation
+            if hypot(point.x - start.x, point.y - start.y) > 6 {
                 down = nil
                 dragBegan?()
                 window?.performDrag(with: event)
                 dragEnded?()
+                pressedChanged?(false)
             }
         }
         override func mouseUp(with event: NSEvent) {
             if down != nil { clicked?() }
             down = nil
+            pressedChanged?(false)
         }
         override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
     }

@@ -29,7 +29,19 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 PLIST
 # Synced Documents folders can attach Finder metadata that codesign rejects.
 # Clear extended attributes only from this generated app bundle.
-xattr -cr "$APP"
-codesign --force --sign - "$APP"
-codesign --verify --deep --strict "$APP"
+# iCloud may reattach Finder metadata during a bundle copy. Retry cleanup/signing
+# briefly, but always require a valid signature before reporting a usable build.
+SIGNED=false
+for ATTEMPT in 1 2 3; do
+    xattr -cr "$APP"
+    if codesign --force --sign - "$APP" && codesign --verify --deep --strict "$APP"; then
+        SIGNED=true
+        break
+    fi
+    sleep 0.25
+done
+if [ "$SIGNED" != true ]; then
+    echo "Signing failed after metadata cleanup; the app is not ready to share." >&2
+    exit 1
+fi
 echo "Built $APP — open it in Finder to meet TinyMe."

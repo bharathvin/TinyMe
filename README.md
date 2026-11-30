@@ -4,7 +4,7 @@ A little you, living on your desktop. A native macOS companion built with SwiftU
 
 ## Current version
 
-- Transparent floating companion; drag the character to move, click to open its dashboard.
+- Transparent floating companion; drag the character to move, click for compact quick actions. The character window stays anchored while menus and reminder bubbles open separately.
 - An original pixel-art cat by default, with a pixel dog alternative; gentle idle loops and small reactions.
 - Redesigned Character Studio: photo, cat or dog subjects; five styles (pixels, sticker, plush, 3D toy, clay); quality, outfit and variation controls; OpenAI/local provider selection, secure user-owned API keys in Keychain, draft review, foreground removal and optional 16-action generation. PNG and animation-pack imports remain available.
 - Shared action directions define 16 animations: idle, wave, water, meal, stretch, exercise, read, work, sleep, celebrate, happy, curious, dragged, landing, walk-right, and walk-left.
@@ -18,12 +18,12 @@ A little you, living on your desktop. A native macOS companion built with SwiftU
 - Built-in cat/dog selection and quiet animations; respects the system Reduce Motion setting.
 - Water reminders (30 minutes, with a preview and snooze).
 - A 25-minute focus timer with pause/resume; active and paused sessions are saved for relaunch.
-- Menu bar heart for Show, Open Dashboard, My Daily Routine, Character Studio, Hide, and Quit. Command-comma opens the routine editor.
+- Menu bar heart for Show, Quick actions, Reminders, Character Studio, Hide, and Quit. Command-comma opens the routine editor.
 - Settings and due dates saved on your Mac using UserDefaults. Choose local creation or paid OpenAI creation with your own API key; generated artwork is stored locally.
 
 ## Settings
 
-Open Settings from the heart menu, the dashboard, or Command-comma. The home sidebar keeps Reminders separate from Settings. Controls cover nickname, character size/opacity, accent, wandering/pace, Reduced Motion, custom greeting and pickup text, optional voice or short imported greeting audio, volume, focus muting, scheduled quiet hours, temporary quiet mode, snooze length, window level, Spaces, visibility and position recovery. Quiet modes silence audio and wandering; reminder bubbles remain available. Settings save automatically. See [settings.md](docs/settings.md).
+Open Settings from the heart menu, the quick menu, or Command-comma. The home sidebar keeps Reminders separate from Settings. Controls cover nickname, character size/opacity, accent, wandering/pace, Reduced Motion, custom greeting and pickup text, optional voice or short imported greeting audio, volume, focus muting, scheduled quiet hours, temporary quiet mode, snooze length, window level, Spaces, visibility and position recovery. Quiet modes silence audio and wandering; reminder bubbles remain available. Settings save automatically. See [settings.md](docs/settings.md).
 
 ## Requirements
 
@@ -39,11 +39,11 @@ Run `bash scripts/build-app.sh` in this folder. Open `build/TinyMe.app` in Finde
 
 ## Current limits
 
-This is an early prototype. The character, dashboard, routine editor, reminder save, reading preview, water preview, focus controls, full sprite-pack import, seated work preview, and cozy bed preview have been checked in the running app. Physical sleep/wake and monitor changes still need manual verification. Reminders animate only while the app is running and the Mac is awake; this is not a wake-up alarm that wakes a sleeping Mac. Recurrences use the Mac's local time zone. Up to 24 hours of missed scheduled reminders are queued after wake/relaunch; older missed events are skipped. A spring DST gap moves that day's reminder to the next valid time, and a repeated fall time delivers once. Local generation is experimental: exact likeness, style fidelity and aligned sprite sheets require visual review. No system notifications, calendar access, automatic meeting detection, or window climbing yet. The overlay shrinks around its content and ignores mouse events outside the character/card rectangles. Those rectangles do not trace every transparent pixel.
+This is an early prototype. The character, quick menu, routine editor, reminder save, reading preview, water preview, focus controls, full sprite-pack import, seated work preview, and cozy bed preview have been checked in the running app. Physical sleep/wake and monitor changes still need manual verification. Reminders animate only while the app is running and the Mac is awake; this is not a wake-up alarm that wakes a sleeping Mac. Recurrences use the Mac's local time zone. Up to 24 hours of missed scheduled reminders are queued after wake/relaunch; older missed events are skipped. A spring DST gap moves that day's reminder to the next valid time, and a repeated fall time delivers once. Local generation is experimental: exact likeness, style fidelity and aligned sprite sheets require visual review. No system notifications, calendar access, automatic meeting detection, or window climbing yet. The character has its own stable window, with separately positioned bubbles above, below or beside it. Popup visibility does not move the character. The character window ignores mouse events outside its interaction rectangle; idle speech is click-through. Those rectangles do not trace every transparent pixel.
 
 ## Personalize the character
 
-Open Character Studio from the TinyMe menu or dashboard. Choose My photo, Little cat or Little dog, then select Pocket Pixels, Paper Pop, Cloud Plush, Mini Muse or Clay Charm. Pixel art is the default. A built-in pixel cat/dog works immediately without generator setup. OpenAI creation uses a user-owned key stored in Keychain and explicit confirmation before paid requests. GPT Image 2.6 Sunburst is the default cloud model. The current desktop character or uploaded photo can be used as the likeness reference. Local generation remains available and requires Apple Silicon, macOS 14+, an isolated engine installation and a large first-run model download. Review the draft before applying it, then optionally create and review the 16-action pack. A 3D toy style produces rendered images, not a rigged 3D model.
+Open Character Studio from the TinyMe menu or quick actions. Choose My photo, Little cat or Little dog, then select Pocket Pixels, Paper Pop, Cloud Plush, Mini Muse or Clay Charm. Pixel art is the default. A built-in pixel cat/dog works immediately without generator setup. OpenAI creation uses a user-owned key stored in Keychain and explicit confirmation before paid requests. GPT Image 2.6 Sunburst is the default cloud model. The current desktop character or uploaded photo can be used as the likeness reference. Local generation remains available and requires Apple Silicon, macOS 14+, an isolated engine installation and a large first-run model download. Review the draft before applying it, then optionally create and review the 16-action pack. A 3D toy style produces rendered images, not a rigged 3D model.
 
 Photos and creations live under `~/Library/Application Support/TinyMe`, outside the public repository. Local creation uses the photo on this Mac. OpenAI creation sends the selected reference and prompt to OpenAI only after confirmation. Manual transparent PNG and animation-folder imports are also supported. See [OpenAI setup](docs/openai-generation.md) and [the studio guide](docs/character-studio.md) for simple instructions, storage details and quality limits, and [character-packs.md](docs/character-packs.md) for the animation format.
 
@@ -55,7 +55,7 @@ Personal schedules live in macOS UserDefaults, not in this repository. Optional 
 
 ## Manual verification
 
-1. Build and run. Check transparent background, readable dashboard, and built-in cat/dog selection.
+1. Build and run. Check transparent background, compact quick menu, and built-in cat/dog selection.
 2. Click versus drag the character. Check Show, Hide, Quit from the menu bar.
 3. Preview Water, snooze it, relaunch, and confirm its due time persists.
 4. Start focus, pause, resume, and end. Also relaunch during active and paused sessions; confirm the original finish time or paused duration is restored.
@@ -64,7 +64,7 @@ Personal schedules live in macOS UserDefaults, not in this repository. Optional 
 
 ## Automated checks
 
-Run `swift test`. Twenty-five tests cover repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, invalid frame paths/grids, bounded wandering, settings migration, quiet hours across midnight, subject/style propagation to all actions, person accessories, animal prompts, recipe persistence, mocked OpenAI requests, reference edits, API errors, cancellation and no automatic paid retries.
+Run `swift test`. Twenty-nine tests cover repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, invalid frame paths/grids, bounded wandering, settings migration, quiet hours across midnight, subject/style propagation to all actions, person accessories, animal prompts, recipe persistence, mocked OpenAI requests, reference edits, API errors, cancellation, no automatic paid retries, and popup placement at screen edges and across negative monitor coordinates.
 
 ## Next milestones
 
