@@ -16,8 +16,9 @@ A little you, living on your desktop. A native macOS companion built with SwiftU
 - Original pickup chirps, soft landing bounces and brief tiny-tears reactions after higher drops. Every release returns the companion to the current display floor; pickup stays startled until release. Gentle pointer strokes earn a happy wiggle, floating hearts and a tiny giggle. Separate sound/landing switches and preview buttons work for people and pets.
 - Optional Together time pairs your character with a cat or dog: throwable bouncing ball, fetching and carrying it home, following, shared high-fives and copycat stretches. Single-companion mode is the default; Settings alone enables the extra friend.
 - Reminder speech bubbles with a tail, clear text, Done, Dismiss and configurable snooze. Optional greeting audio uses a system voice or an imported short sound and plays only on companion clicks or an explicit Settings preview.
-- A two-section home window: Reminders and Settings, with locally saved appearance, movement, phrase, audio, quiet-hour and desktop preferences.
-- Built-in cat/dog selection and quiet animations; respects the system Reduce Motion setting.
+- A simple home with Little Neighbors, Reminders and Settings. Settings uses five focused categories with pinned navigation, while Character Studio keeps creation options folded away until needed.
+- Little Neighbors is an offline collection with Apricot the cat, Pippin the dog, Clover the bunny and Juniper the fox, plus your saved personal character. Search, favorites, live moment previews and one-click selection are included.
+- Built-in companion selection and quiet animations; respects the system Reduce Motion setting.
 - Water reminders (30 minutes, with a preview and snooze).
 - A 25-minute focus timer with pause/resume; active and paused sessions are saved for relaunch.
 - Menu bar heart for Show, Quick actions, Reminders, Character Studio, Hide, and Quit. Command-comma opens the routine editor.
@@ -25,7 +26,7 @@ A little you, living on your desktop. A native macOS companion built with SwiftU
 
 ## Settings
 
-Open Settings from the heart menu, the quick menu, or Command-comma. The home sidebar keeps Reminders separate from Settings. Controls cover nickname, character size/opacity, accent, wandering/pace, Reduced Motion, custom greeting and pickup text, optional voice or short imported greeting audio, volume, focus muting, scheduled quiet hours, temporary quiet mode, snooze length, window level, Spaces, visibility and position recovery. Quiet modes silence audio and wandering; reminder bubbles remain available. Settings save automatically. See [settings.md](docs/settings.md).
+Open Settings from the heart menu, the quick menu, or Command-comma. The sidebar keeps Little Neighbors, Reminders and Settings separate. Settings categories are Appearance, Behavior, Sounds, Together and More. Controls cover nickname, character size/opacity, accent, wandering/pace, Reduced Motion, custom greeting and pickup text, optional voice or short imported greeting audio, volume, focus muting, scheduled quiet hours, temporary quiet mode, snooze length, window level, Spaces, visibility and position recovery. Quiet modes silence audio and wandering; reminder bubbles remain available. Settings save automatically. See [settings.md](docs/settings.md).
 
 ## Requirements
 
@@ -45,7 +46,7 @@ This is an early prototype. The character, quick menu, routine editor, reminder 
 
 ## Personalize the character
 
-Open Character Studio from the TinyMe menu or quick actions. Choose My photo, Little cat or Little dog, then select Pocket Pixels, Paper Pop, Cloud Plush, Mini Muse or Clay Charm. Pixel art is the default. A built-in pixel cat/dog works immediately without generator setup. OpenAI creation uses a user-owned key stored in Keychain and explicit confirmation before paid requests. GPT Image 2.6 Sunburst is the default cloud model. The current desktop character or uploaded photo can be used as the likeness reference. Local generation remains available and requires Apple Silicon, macOS 14+, an isolated engine installation and a large first-run model download. Review the draft before applying it, then optionally create and review the 17-action pack. A 3D toy style produces rendered images, not a rigged 3D model.
+Open Character Studio from the TinyMe menu or Create a character in the home sidebar. Choose My photo, Little cat or Little dog, then select Pocket Pixels, Paper Pop, Cloud Plush, Mini Muse or Clay Charm. Pixel art is the default. A built-in pixel cat/dog works immediately without generator setup. OpenAI creation uses a user-owned key stored in Keychain and explicit confirmation before paid requests. GPT Image 2.6 Sunburst is the default cloud model. The current desktop character or uploaded photo can be used as the likeness reference. Local generation remains available and requires Apple Silicon, macOS 14+, an isolated engine installation and a large first-run model download. Review the draft before applying it, then optionally create and review the 17-action pack. A 3D toy style produces rendered images, not a rigged 3D model.
 
 Photos and creations live under `~/Library/Application Support/TinyMe`, outside the public repository. Local creation uses the photo on this Mac. OpenAI creation sends the selected reference and prompt to OpenAI only after confirmation. Manual transparent PNG and animation-folder imports are also supported. See [OpenAI setup](docs/openai-generation.md) and [the studio guide](docs/character-studio.md) for simple instructions, storage details and quality limits, and [character-packs.md](docs/character-packs.md) for the animation format.
 
@@ -57,7 +58,7 @@ Personal schedules live in macOS UserDefaults, not in this repository. Optional 
 
 ## Manual verification
 
-1. Build and run. Check transparent background, compact quick menu, and built-in cat/dog selection.
+1. Build and run. Check transparent background, compact quick menu, and built-in neighbor selection and personal-character restoration.
 2. Click versus drag the character. Check Show, Hide, Quit from the menu bar.
 3. Preview Water, snooze it, relaunch, and confirm its due time persists.
 4. Start focus, pause, resume, and end. Also relaunch during active and paused sessions; confirm the original finish time or paused duration is restored.
@@ -66,7 +67,7 @@ Personal schedules live in macOS UserDefaults, not in this repository. Optional 
 
 ## Automated checks
 
-Run `swift test`. Fifty-three tests cover repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, invalid frame paths/grids, bounded wandering, settings migration, quiet hours across midnight, subject/style propagation to all actions, person accessories, animal prompts, recipe persistence, mocked OpenAI requests, reference edits, API errors, cancellation, no automatic paid retries, popup placement at screen edges and across negative monitor coordinates, gentle idle cadence, interaction/wake cooldowns, disabled behaviors, long and nearby roaming bounds, edge-aware destinations, high-drop trajectories, preference migration, click-only greetings, fetch completion, cancellation and bounded fast throws.
+Run `swift test`. Fifty-six tests cover repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, invalid frame paths/grids, bounded wandering, settings migration, quiet hours across midnight, subject/style propagation to all actions, person accessories, animal prompts, recipe persistence, mocked OpenAI requests, reference edits, API errors, cancellation, no automatic paid retries, popup placement at screen edges and across negative monitor coordinates, gentle idle cadence, interaction/wake cooldowns, disabled behaviors, long and nearby roaming bounds, edge-aware destinations, high-drop trajectories, preference migration, click-only greetings, fetch completion, cancellation and bounded fast throws.
 
 ## Next milestones
 

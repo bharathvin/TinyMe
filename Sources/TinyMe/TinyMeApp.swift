@@ -53,6 +53,7 @@ final class CompanionModel: ObservableObject {
     @Published var routine: RoutineState
     var openRoutine: (() -> Void)?
     var openStudio: (() -> Void)?
+    var openNeighbors: (() -> Void)?
     var openSettings: (() -> Void)?
     var chooseSound: (() -> Void)?
     var resetPlacement: (() -> Void)?
@@ -365,6 +366,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.accessory)
         model.openRoutine = { [weak self] in self?.showRoutine() }
         model.openStudio = { [weak self] in self?.showStudio() }
+        model.openNeighbors = { [weak self] in self?.showNeighbors() }
         model.openSettings = { [weak self] in self?.showSettings() }
         model.speakGreeting = { [weak self] trigger in
             guard let self, GreetingPolicy.allows(trigger, enabled: self.model.greetingSound, quiet: self.model.isQuiet,
@@ -470,6 +472,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "Show TinyMe", action: #selector(show), keyEquivalent: "")
         menu.addItem(withTitle: "Quick actions", action: #selector(openDashboard), keyEquivalent: "")
+        menu.addItem(withTitle: "Little Neighbors…", action: #selector(showNeighbors), keyEquivalent: "")
         menu.addItem(withTitle: "Reminders…", action: #selector(showRoutine), keyEquivalent: "")
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         menu.addItem(withTitle: "Character Studio…", action: #selector(showStudio), keyEquivalent: "")
@@ -481,7 +484,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let mainMenu = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu(title: "TinyMe")
-        for (title, action, key) in [("Reminders…", #selector(showRoutine), ""), ("Settings…", #selector(showSettings), ","), ("Character Studio…", #selector(showStudio), ""), ("Quit TinyMe", #selector(quit), "q")] {
+        for (title, action, key) in [("Little Neighbors…", #selector(showNeighbors), ""), ("Reminders…", #selector(showRoutine), ""), ("Settings…", #selector(showSettings), ","), ("Character Studio…", #selector(showStudio), ""), ("Quit TinyMe", #selector(quit), "q")] {
             let item = appMenu.addItem(withTitle: title, action: action, keyEquivalent: key)
             item.target = self
         }
@@ -507,6 +510,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         clampPosition(); if !model.isDragging { settleOnGround() }
         wanderer?.rest(for: 30, reanchor: true); updateBubblePosition()
     }
+    @objc func showNeighbors() { showHome(.neighbors) }
     @objc func showRoutine() { showHome(.reminders) }
     @objc func showSettings() { showHome(.settings) }
     private func showHome(_ section: HomeSection) {

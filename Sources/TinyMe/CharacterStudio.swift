@@ -13,6 +13,7 @@ struct CharacterStudio: View {
     @State private var confirmRemove = false
     @State private var showSetup = false
     @State private var showAdvanced = false
+    @State private var showCreationOptions = false
     @State private var showImport = false
     @State private var creationPreview = false
     @State private var applied = false
@@ -33,15 +34,26 @@ struct CharacterStudio: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 22) {
-                            generationCard.id("provider")
                             subjectCard
                             styles
                             personalTouches
-                            engineCard.id("engine")
+                            DisclosureGroup("Creation options", isExpanded: $showCreationOptions) {
+                                VStack(alignment: .leading, spacing: 14) {
+                                    generationCard.id("provider")
+                                    if generator.provider == .local { engineCard.id("engine") }
+                                }.padding(.top, 12)
+                            }.font(.system(size: 13, weight: .semibold))
                             importCard
                         }.padding(26)
                     }.onChange(of: showSetup) { expanded in
-                        if expanded { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { proxy.scrollTo(generator.provider == .openAI ? "provider" : "engine", anchor: generator.provider == .openAI ? .top : .bottom) } }
+                        if expanded {
+                            showCreationOptions = true
+                            DispatchQueue.main.async {
+                                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                                    proxy.scrollTo(generator.provider == .openAI ? "provider" : "engine", anchor: generator.provider == .openAI ? .top : .bottom)
+                                }
+                            }
+                        }
                     }
                 }.frame(maxWidth: .infinity)
                 Rectangle().fill(ink.opacity(0.08)).frame(width: 1)
@@ -374,7 +386,7 @@ struct CharacterStudio: View {
         } else {
             TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { context in
                 if recipe.subject == .person && library.hasArtwork { CustomCharacterView(library: library, activity: pose, time: context.date.timeIntervalSinceReferenceDate, still: reduceMotion).id(replay) }
-                else { DefaultPixelPet(time: reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate, activity: pose, dog: recipe.subject == .dog || (recipe.subject == .person && defaultPet == "dog")) }
+                else { DefaultPixelPet(time: reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate, activity: pose, dog: recipe.subject == .dog || (recipe.subject == .person && defaultPet == "dog"), neighbor: recipe.subject == .person ? BuiltinNeighbor.saved(defaultPet) : nil) }
             }
         }
     }
@@ -387,13 +399,13 @@ struct CharacterStudio: View {
                     ProgressView(value: Double(generator.completed), total: Double(generator.total)).frame(maxWidth: 360)
                 } else {
                     Text(generator.status).font(.system(size: 11, weight: .medium)).lineLimit(2)
-                    Label("Photos and creations stay outside your GitHub project.", systemImage: "lock").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Label("Your reference photo is saved on this Mac.", systemImage: "lock").font(.system(size: 10)).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
             if generator.busy { Button(generator.installing ? "Installing engine…" : "Stop creation") { generator.cancel() }.buttonStyle(.bordered).disabled(generator.installing) }
             else if !generator.canGenerate {
-                Button { showSetup = true } label: { Label("Set up to create", systemImage: "cpu") }.buttonStyle(.borderedProminent).controlSize(.large)
+                Button { showCreationOptions = true; showSetup = true } label: { Label("Set up to create", systemImage: "cpu") }.buttonStyle(.borderedProminent).controlSize(.large)
             } else {
                 Button { requestPortrait() } label: {
                     Label(generator.draft == nil ? "Create my little companion" : "Create a new variation", systemImage: "sparkles")

@@ -1,12 +1,13 @@
 import SwiftUI
+import RoutineCore
 
 @MainActor private final class PixelPetFrames {
     static let shared = PixelPetFrames()
     private var frames: [String: [NSImage]] = [:]
-    func image(dog: Bool, time: Double, sleepy: Bool, activity: String) -> NSImage? {
+    func image(neighbor: BuiltinNeighbor, time: Double, sleepy: Bool, activity: String) -> NSImage? {
         let walking = activity.hasPrefix("walk-")
         let actionSuffix = walking ? "-walk" : (["happy", "dragged", "teary"].contains(activity) ? "-" + activity : "")
-        let key = (dog ? "default-dog" : "default-cat") + actionSuffix
+        let key = neighbor.resourcePrefix + actionSuffix
         if frames[key] == nil, let url = Bundle.module.url(forResource: key, withExtension: "png", subdirectory: "StudioResources"),
            let bitmap = NSBitmapImageRep(data: (try? Data(contentsOf: url)) ?? Data()), let sheet = bitmap.cgImage,
            sheet.width % 3 == 0, sheet.height % 2 == 0 {
@@ -27,13 +28,14 @@ import SwiftUI
     let time: Double
     let activity: String
     let dog: Bool
+    var neighbor: BuiltinNeighbor? = nil
     @State private var actionStarted = Date().timeIntervalSinceReferenceDate
     private var sleeping: Bool { activity == "sleep" }
     private var teary: Bool { activity == "teary" }
     private var cheerful: Bool { ["happy", "celebrate", "landing"].contains(activity) }
     var body: some View {
         ZStack {
-            if let image = PixelPetFrames.shared.image(dog: dog, time: teary ? max(0, time - actionStarted) : time, sleepy: sleeping || teary, activity: activity) {
+            if let image = PixelPetFrames.shared.image(neighbor: neighbor ?? (dog ? .dog : .cat), time: teary ? max(0, time - actionStarted) : time, sleepy: sleeping || teary, activity: activity) {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 280, height: 250)
                     .scaleEffect(x: activity == "walk-left" ? -1 : 1, y: 1)
                     .rotationEffect(.degrees(activity == "curious" ? sin(time * 2) * 5 : 0))

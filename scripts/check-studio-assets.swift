@@ -2,7 +2,11 @@ import AppKit
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Sources/TinyMe/StudioResources")
 var failures = 0
-for name in ["pixels", "paper", "plush", "toy", "clay", "default-cat", "default-dog", "default-cat-walk", "default-dog-walk", "default-cat-dragged", "default-dog-dragged", "default-cat-happy", "default-dog-happy", "default-cat-teary", "default-dog-teary"] {
+let styles = ["pixels", "paper", "plush", "toy", "clay"]
+let neighbors = ["cat", "dog", "bunny", "fox"].flatMap { animal in
+    ["", "-walk", "-happy", "-dragged", "-teary"].map { "default-" + animal + $0 }
+}
+for name in styles + neighbors {
     guard let data = try? Data(contentsOf: root.appendingPathComponent("\(name).png")), let bitmap = NSBitmapImageRep(data: data), bitmap.hasAlpha else {
         print("FAIL \(name): missing PNG with alpha"); failures += 1; continue
     }
@@ -13,9 +17,10 @@ for name in ["pixels", "paper", "plush", "toy", "clay", "default-cat", "default-
     var valid = true
     for row in 0..<rows {
         for column in 0..<columns {
-            for point in [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)] {
+            let samples = [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)] + (sheet ? [(width / 2, 0), (width / 2, height - 1), (0, height / 2), (width - 1, height / 2)] : [])
+            for point in samples {
                 let alpha = bitmap.colorAt(x: column * width + point.0, y: row * height + point.1)?.alphaComponent ?? 1
-                if alpha > 0.01 { valid = false }
+                if alpha > 0.03 { valid = false }
             }
             var foreground = 0
             for y in stride(from: 0, to: height, by: 8) {

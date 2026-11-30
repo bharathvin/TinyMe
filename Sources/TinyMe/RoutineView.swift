@@ -16,9 +16,8 @@ struct RoutineView: View {
         VStack(spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("YOUR DAY, WITH A LITTLE COMPANY").font(.system(size: 10, weight: .bold, design: .rounded)).tracking(2).foregroundStyle(plum.opacity(0.6))
-                    Text("Small rituals. A lovely day.").font(.system(size: 29, weight: .bold, design: .rounded))
-                    Text("Choose a time. TinyMe brings the gentle nudge.")
+                    Text("Reminders").font(.system(size: 29, weight: .bold, design: .rounded))
+                    Text("Small reminders for your everyday rhythm.")
                         .font(.system(size: 13)).foregroundStyle(.secondary)
                 }
                 Spacer()

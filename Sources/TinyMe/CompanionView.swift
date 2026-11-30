@@ -10,11 +10,15 @@ struct CompanionView: View {
     @ObservedObject var library: CharacterLibrary
     @Environment(\.accessibilityReduceMotion) var systemReduceMotion
 
+    private var displayName: String {
+        if !library.hasArtwork && model.preferences.nickname == "TinyMe" { return BuiltinNeighbor.saved(defaultPet).name }
+        return model.preferences.nickname.isEmpty ? "TinyMe" : model.preferences.nickname
+    }
     var body: some View {
         VStack(spacing: 8) {
             Spacer(minLength: 0)
             if model.preferences.showName {
-                Text(model.preferences.nickname.isEmpty ? "TINYME" : model.preferences.nickname.uppercased())
+                Text(displayName.uppercased())
                     .font(.system(size: 9, weight: .semibold, design: .rounded)).tracking(3)
                     .foregroundStyle(ink.opacity(0.5)).padding(.top, 6)
             }
@@ -30,7 +34,7 @@ struct CompanionView: View {
                                 time: context.date.timeIntervalSinceReferenceDate, still: still)
                         } else {
                             DefaultPixelPet(time: still ? 0 : context.date.timeIntervalSinceReferenceDate,
-                                activity: model.displayActivity, dog: defaultPet == "dog")
+                                activity: model.displayActivity, dog: defaultPet == "dog", neighbor: BuiltinNeighbor.saved(defaultPet))
                         }
                     }
                     .scaleEffect(x: 1 + bounce * 0.09, y: 1 - bounce * 0.10, anchor: .bottom)

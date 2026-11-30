@@ -45,10 +45,12 @@ On the development M5 Mac, the isolated installation, 1024-pixel local cat creat
 
 A six-cell animation sheet was generated and extracted, but visual review found invented accessories. Prompts were subsequently narrowed to each activity. A complete 16-action local pack and all 15 subject/style combinations have not been visually qualified. The photo-to-plush test also invented glasses, so accessory instructions were refined. Likeness and motion quality remain experimental. The existing reviewed personal pack was preserved.
 
-Run `swift test` for the 53 routine, movement, preference, studio-recipe and mocked OpenAI checks. Run `swift scripts/check-studio-assets.swift` to check all fifteen public style/default assets for grid dimensions, alpha at cell corners and visible foregrounds. These are structural checks, not a substitute for visual review.
+Run `swift test` for the 56 routine, movement, preference, studio-recipe and mocked OpenAI checks. Run `swift scripts/check-studio-assets.swift` to check all twenty-five public style/default assets for grid dimensions, alpha at cell corners and visible foregrounds. These are structural checks, not a substitute for visual review.
 
 New packs now include a seventeenth action, **Little tears**, with a brief pout and recovery. Existing 16-action packs remain compatible: TinyMe uses the pickup expression plus lightweight tear accents when no teary sheet is present. The original reviewed artwork is preserved.
 
 Built-in cats and dogs now have dedicated six-frame startled pickup and happy petting sheets, alongside idle and walking. These use the same original pet identities. Personalized packs use their existing dragged/happy actions; new pickup generation stays startled throughout all six frames.
 
 Cry sheets now contain coordinated sad eyebrows, watery eyes, a sob, a cheek wipe and a relieved smile. Built-in pets play the six frames once at 2.2 fps. Imported/generated packs with a teary action use their own artwork without extra tear overlays; old packs retain the fallback. The reviewed personal pack gained only a private teary action, with its prior manifest backed up locally. Public pet sheets and prompts are bundled; personal art stays outside Git.
+
+The home collection is now **Little Neighbors**. Character Studio opens from **Create a character** and **Create your own**. Creation provider and engine setup live under **Creation options**; the setup button expands these when needed. Imports remain in their disclosure. The collection preserves the saved personal artwork while switching to bundled companions.
