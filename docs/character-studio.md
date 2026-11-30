@@ -1,0 +1,44 @@
+# Character Studio
+
+Choose **My photo**, **Little cat**, or **Little dog**. Pocket Pixels is selected by default. Cats and dogs do not require a reference photo. A built-in pixel cat is the fresh-install default; a pixel dog is also available without installing the generator. Existing personalized artwork stays selected after upgrading.
+
+## Styles
+
+| Name | Finish |
+| --- | --- |
+| Pocket Pixels | Crisp pixel art |
+| Paper Pop | Illustrated sticker |
+| Cloud Plush | Soft fabric plush |
+| Mini Muse | Rendered matte vinyl toy |
+| Clay Charm | Handmade clay miniature |
+
+Style selection changes the generation instructions for both the portrait and every animation. A 3D-style portrait is a rendered PNG, not a rigged 3D model. Public style samples are original generic kitten artwork created with Codex's built-in image generation tool; they do not predict the local model's output quality. Prompts are in `studio-art-prompts.json`.
+
+## In the app
+
+1. Open Character Studio from TinyMe's menu.
+2. Choose a subject. For a person, upload a clear JPG, PNG or HEIC photo under 20 MB. Keep the face visible and use good lighting.
+3. Pick a style. Optionally choose an outfit, proportions, descriptive details, detail level or variation seed.
+4. Expand **Set up on-device creation** and install the local engine once. This needs an Apple Silicon Mac and macOS 14+ for foreground extraction. No cloud API key is required.
+5. Click **Create my little companion**. The first run downloads model weights; later runs reuse the local cache. Allow around 15 GB for model files, plus environment, temporary files and creations; keep at least 25 GB free. Downloads can fail or take time.
+6. Check the draft's face, hair, colors and edges. Use a new variation or change details if needed. **Use this character** explicitly applies the still portrait. It does not replace a reviewed character automatically.
+7. Once the portrait looks right, choose **Create 16 matching animations**. Every action uses that canonical portrait and its saved style recipe, even if the editor is changed later.
+8. Review all poses with the preview menu before **Use this animation pack**. AI sheets may contain alignment or anatomy errors. This is an experimental local pipeline, not a guarantee of production-ready animation or exact likeness.
+
+Portraits use 768 or 1024 pixels. Animation sheets use six 512×512 cells in a 1536×1024 grid. macOS Vision removes the foreground separately in each cell. The app rejects processing failures instead of silently applying a rectangular background. Missing or malformed model output leaves the desktop character intact. Stop creation terminates the inference process; setup completes as a separate installation step.
+
+## Storage and privacy
+
+Photos, generation logs, recipes, downloads and creations live in `~/Library/Application Support/TinyMe`, outside the public repository. Local creation uses Hugging Face only to download model files; reference photos are passed to a local process. Original photo snapshots are retained with creation jobs. Removing the studio's saved reference does not delete earlier job folders. The most recent completed draft and its recipe are restored after relaunch; job files remain on disk until removed from the saved-creations folder. Use **Show saved creations** to inspect them.
+
+The isolated environment uses uv 0.11.3, Python 3.12 and MFLUX 0.24.0, with FLUX.2 Klein 4B at four-bit quantization. The setup script never uses sudo or modifies system Python. The app bundles no model weights. See [MFLUX's FLUX.2 guide](https://github.com/mflux-community/mflux/blob/main/src/mflux/models/flux2/README.md) for the underlying engine.
+
+The built-in pixel pets have a six-frame idle loop, small reactions and reminder props. They are lightweight offline starters; full generated activity packs are a separate creation step.
+
+## Development checks
+
+On the development M5 Mac, the isolated installation, 1024-pixel local cat creation, photo-to-plush creation from a HEIC upload, foreground extraction, draft recovery, and process cancellation were exercised in the app. The portrait runs reported approximately 9–10 GB peak MLX memory; this is not a speed or memory promise for other Macs.
+
+A six-cell animation sheet was generated and extracted, but visual review found invented accessories. Prompts were subsequently narrowed to each activity. A complete 16-action local pack and all 15 subject/style combinations have not been visually qualified. The photo-to-plush test also invented glasses, so accessory instructions were refined. Likeness and motion quality remain experimental. The existing reviewed personal pack was preserved.
+
+Run `swift test` for the 17 routine, movement, preference and studio-recipe checks. Run `swift scripts/check-studio-assets.swift` to check all seven public style/default assets for grid dimensions, alpha at cell corners and visible foregrounds. These are structural checks, not a substitute for visual review.

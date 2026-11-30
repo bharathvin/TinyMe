@@ -27,17 +27,24 @@ final class CharacterLibrary: ObservableObject {
     private var speed: Double = 8
     private var speeds: [String: Double] = [:]
     private var oneShots: Set<String> = []
-    private var root: URL {
+    var root: URL {
         files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("TinyMe/Character", isDirectory: true)
     }
 
-    init() { load() }
+    init(loadSaved: Bool = true) { if loadSaved { load() } }
+
+    func previewPack(_ url: URL) throws {
+        let (manifest, images) = try readPack(url)
+        frames = images; name = manifest.name; speed = manifest.framesPerSecond
+        speeds = manifest.animationFrameRates ?? [:]; oneShots = Set(manifest.oneShotAnimations ?? [])
+    }
 
     private func load() {
         reference = NSImage(contentsOf: root.appendingPathComponent("reference.png"))
         if let image = NSImage(contentsOf: root.appendingPathComponent("portrait.png")) {
             frames = ["idle": [image]]
+            name = UserDefaults.standard.string(forKey: "characterName") ?? "Your little you"
             if UserDefaults.standard.string(forKey: "characterFormat") == "portrait" { return }
         }
         let pack = root.appendingPathComponent("Pack", isDirectory: true)
@@ -59,6 +66,17 @@ final class CharacterLibrary: ObservableObject {
     func chooseReference() { chooseImage(referencePhoto: true) }
     func chooseArtwork() { chooseImage(referencePhoto: false) }
 
+    func installPortrait(_ url: URL, name: String) throws {
+        let data = try Data(contentsOf: url)
+        guard let bitmap = NSBitmapImageRep(data: data), bitmap.hasAlpha,
+              let image = NSImage(data: data) else { throw ArtworkError.invalidImage }
+        try files.createDirectory(at: root, withIntermediateDirectories: true)
+        try data.write(to: root.appendingPathComponent("portrait.png"), options: .atomic)
+        frames = ["idle": [image]]; speeds = [:]; oneShots = []; self.name = name
+        UserDefaults.standard.set(name, forKey: "characterName")
+        UserDefaults.standard.set("portrait", forKey: "characterFormat"); enabled = true
+    }
+
     private func chooseImage(referencePhoto: Bool) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = referencePhoto ? [.png, .jpeg, .heic] : [.png]
@@ -79,7 +97,8 @@ final class CharacterLibrary: ObservableObject {
                 reference = image
             } else {
                 try png.write(to: root.appendingPathComponent("portrait.png"), options: .atomic)
-                frames = ["idle": [image]]; name = "Your little you"
+                frames = ["idle": [image]]; name = "Your little you"; speeds = [:]; oneShots = []
+                UserDefaults.standard.set(name, forKey: "characterName")
                 UserDefaults.standard.set("portrait", forKey: "characterFormat")
                 enabled = true
             }
@@ -90,7 +109,10 @@ final class CharacterLibrary: ObservableObject {
         let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
         panel.message = "Choose a character folder containing character.json and PNG animation frames."
         guard panel.runModal() == .OK, let source = panel.url else { return }
-        do {
+        do { try installPack(source) } catch { self.error = error.localizedDescription }
+    }
+
+    func installPack(_ source: URL) throws {
             let (manifest, loaded) = try readPack(source)
             try files.createDirectory(at: root, withIntermediateDirectories: true)
             let staging = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -109,7 +131,6 @@ final class CharacterLibrary: ObservableObject {
             oneShots = Set(manifest.oneShotAnimations ?? [])
             UserDefaults.standard.set("pack", forKey: "characterFormat")
             enabled = true
-        } catch { self.error = error.localizedDescription }
     }
 
     func exportCreationBrief() {
@@ -198,7 +219,7 @@ struct CustomCharacterView: View {
         ZStack {
             Ellipse().fill(.black.opacity(0.1)).frame(width: 80, height: 8).offset(y: 88)
             if let image = library.image(for: activity, time: time - actionStarted, still: still) {
-                Image(nsImage: image).interpolation(.none).resizable().scaledToFit()
+                Image(nsImage: image).interpolation(library.name.contains("Pocket Pixels") || library.name == "My expressive TinyMe" ? .none : .high).resizable().scaledToFit()
                     .frame(width: 170, height: 190)
                     .offset(y: still || activity == "sleep" ? 0 : sin(time * 1.8) * 0.8)
             }

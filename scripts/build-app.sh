@@ -6,6 +6,12 @@ BIN_DIR="$(swift build -c release --show-bin-path)"
 APP="build/TinyMe.app"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN_DIR/TinyMe" "$APP/Contents/MacOS/TinyMe"
+mkdir -p "$APP/Contents/Resources"
+for RESOURCE in "$BIN_DIR"/*.bundle; do
+    if [ -d "$RESOURCE" ]; then
+        ditto "$RESOURCE" "$APP/Contents/Resources/$(basename "$RESOURCE")"
+    fi
+done
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

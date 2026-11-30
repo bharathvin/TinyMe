@@ -95,9 +95,6 @@ final class CompanionModel: ObservableObject {
     var currentReminder: ReminderMoment? { routine.pending.first }
     var waitingCount: Int { routine.pending.count }
     var reduceMotion: Bool { get { preferences.reduceMotion } set { preferences.reduceMotion = newValue } }
-    @Published var sweater: Int {
-        didSet { UserDefaults.standard.set(sweater, forKey: "sweater") }
-    }
     private var clock: AnyCancellable?
     private var actionEnds: Date?
 
@@ -112,7 +109,6 @@ final class CompanionModel: ObservableObject {
             preferences = initial
         }
         quietUntil = UserDefaults.standard.object(forKey: "quietUntil") as? Date
-        sweater = UserDefaults.standard.integer(forKey: "sweater")
         if let data = UserDefaults.standard.data(forKey: "routine.v1"),
            let saved = try? JSONDecoder().decode(RoutineState.self, from: data) {
             routine = saved
@@ -426,8 +422,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc func showStudio() {
         if studioWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 690, height: 650),
-                                  styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 790),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            window.minSize = NSSize(width: 1010, height: 700)
             window.title = "TinyMe — Character Studio"
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: CharacterStudio(library: character, model: model))

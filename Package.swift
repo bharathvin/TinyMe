@@ -7,7 +7,7 @@ let package = Package(
     products: [.executable(name: "TinyMe", targets: ["TinyMe"])],
     targets: [
         .target(name: "RoutineCore"),
-        .executableTarget(name: "TinyMe", dependencies: ["RoutineCore"]),
+        .executableTarget(name: "TinyMe", dependencies: ["RoutineCore"], resources: [.copy("StudioResources")]),
         .testTarget(name: "RoutineCoreTests", dependencies: ["RoutineCore"])
     ]
 )

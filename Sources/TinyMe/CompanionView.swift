@@ -6,6 +6,7 @@ private let cream = Color(red: 1, green: 0.97, blue: 0.92)
 private let lavender = Color(red: 0.74, green: 0.65, blue: 0.87)
 
 struct CompanionView: View {
+    @AppStorage("defaultPet") private var defaultPet = "cat"
     @ObservedObject var model: CompanionModel
     @ObservedObject var library: CharacterLibrary
     @Environment(\.accessibilityReduceMotion) var systemReduceMotion
@@ -24,8 +25,8 @@ struct CompanionView: View {
                     CustomCharacterView(library: library, activity: model.displayActivity,
                         time: context.date.timeIntervalSinceReferenceDate, still: model.reduceMotion || systemReduceMotion)
                 } else {
-                    CozyCharacter(time: model.reduceMotion || systemReduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate,
-                                  activity: model.displayActivity, sweater: model.sweater)
+                    DefaultPixelPet(time: model.reduceMotion || systemReduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate,
+                            activity: model.displayActivity, dog: defaultPet == "dog")
                 }
             }
             .frame(width: 210, height: 205)
@@ -135,17 +136,9 @@ struct CompanionView: View {
                 Button("Try reminder") { model.demoReminder() }
             }.buttonStyle(.bordered)
             Divider()
-            if !library.hasArtwork { HStack {
-                Text("Sweater").font(.caption)
-                Spacer()
-                ForEach(0..<3) { index in
-                    Button { model.sweater = index } label: {
-                        Circle().fill([lavender, Color(red: 0.68, green: 0.79, blue: 0.66), Color(red: 0.93, green: 0.68, blue: 0.62)][index])
-                            .frame(width: 18, height: 18)
-                            .overlay(Circle().stroke(ink.opacity(model.sweater == index ? 0.7 : 0), lineWidth: 2))
-                    }.buttonStyle(.plain).accessibilityLabel("Sweater color \(index + 1)")
-                }
-            } }
+            if !library.hasArtwork {
+                Picker("Little friend", selection: $defaultPet) { Text("Cat").tag("cat"); Text("Dog").tag("dog") }.font(.caption)
+            }
             Button { model.openSettings?() } label: { Label("Settings", systemImage: "slider.horizontal.3") }
                 .buttonStyle(.plain).font(.system(size: 13, weight: .semibold))
             HStack {
