@@ -3,7 +3,7 @@ import Foundation
 /// Every personalized character uses the same identity-independent action contract.
 public enum CharacterAction: String, CaseIterable, Identifiable, Codable {
     case idle, wave, water, meal, stretch, exercise, read, work, sleep, celebrate
-    case happy, curious, dragged, landing, teary
+    case happy, giggle, curious, dragged, landing, teary
     case walkRight = "walk-right"
     case walkLeft = "walk-left"
     public var id: String { rawValue }
@@ -20,6 +20,7 @@ public enum CharacterAction: String, CaseIterable, Identifiable, Codable {
         case .sleep: return "Bedtime"
         case .celebrate: return "Celebrating"
         case .happy: return "Delighted"
+        case .giggle: return "Cuddly giggle"
         case .curious: return "Curious"
         case .dragged: return "Picked up"
         case .landing: return "Set down"
@@ -41,6 +42,7 @@ public enum CharacterAction: String, CaseIterable, Identifiable, Codable {
         case .sleep: return "Sleep in a tiny bed under a cozy quilt, head on a pillow, eyes closed, relaxed face, slow blanket breathing and drifting zzz. No earbuds or headphones."
         case .celebrate: return "Small happy fist pumps, subtle delighted smile and tiny sparkles."
         case .happy: return "Eyes squeeze into joyful crescents, mouth opens into a happy grin, fists tuck beside cheeks and knees bounce."
+        case .giggle: return "A seamless looping cuddly giggle: in ALL six frames keep both hands tucked close beside the cheeks or chest, elbows bent inward, crescent smiling eyes, rosy cheeks and a delighted laughing mouth. Tiny alternating shoulder shakes, head tilts and gentle knee bobs; no neutral recovery or arms-down ending. First and last poses blend smoothly. For animals use their own front paws tucked close and ears gently wiggling, never human hands or extra limbs. No baked-in hearts; the app adds love effects."
         case .curious: return "Head tilts, one eyebrow lifts and bright eyes glance around before a warm little smile."
         case .dragged: return "Inner eyebrows lifted, widened round frightened eyes and a tiny O mouth while feet gently dangle and hands tuck close. Cute safe cartoon surprise throughout ALL six frames: no smiling or recovery until released. Animals keep their own anatomy, ears slightly back and four paws hanging. No injury."
         case .teary: return "Six-frame little cry and recovery: 1 inner eyebrows raised together, watery eyes and downturned pout; 2 eyes squeeze shut with sad curved lids, tiny wobbly open mouth, short blue tear trails accurately attached to cheeks, shoulder sob; 3 peak cute sob, hands tucked beside cheeks; 4 tears taper, watery eyes partly open; 5 one hand wipes cheek; 6 tears gone, relaxed brows and relieved smile. Keep identity exact; expression must change eyes, brows, mouth and body together, never paste tears on a surprised face. Safe cartoon drama with no injury. For animals use lowered ears and front paws, no human hands."

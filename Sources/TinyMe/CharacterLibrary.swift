@@ -55,10 +55,14 @@ final class CharacterLibrary: ObservableObject {
     }
 
     func image(for activity: String, time: Double, still: Bool) -> NSImage? {
-        let key: String = activity == "focus" ? "work" : activity
+        let key: String = activity == "focus" ? "work" : activity == "giggle" && frames["giggle"] == nil ? "happy" : activity
         let fallback = key == "teary" && frames["dragged"] != nil ? "dragged" : "idle"
         let selected = frames[key] == nil ? fallback : key
         guard let sequence = frames[selected], !sequence.isEmpty else { return nil }
+        if activity == "giggle" {
+            return sequence[GiggleLoop.index(count: sequence.count, time: time,
+                frameRate: speeds[selected] ?? speed, usingHappyFallback: selected == "happy", still: still)]
+        }
         // The original personal pickup sheet ends in a smile; hold its startled section until release.
         let count = selected == "dragged" && name == "My expressive TinyMe" ? min(3, sequence.count) : sequence.count
         let elapsedFrames = max(0, time) * (speeds[selected] ?? speed)

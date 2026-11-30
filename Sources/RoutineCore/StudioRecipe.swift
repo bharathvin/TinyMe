@@ -81,7 +81,7 @@ public struct StudioRecipe: Codable, Equatable {
         Exactly 3 columns and 2 rows, read left to right then top to bottom, equal 512x512 cells, total 1536x1024. A single complete character in each cell, identical size, identity, face, hair, skin tone and clothing. Keep a consistent baseline. Furniture fits entirely inside its cell. No grid lines or labels.
         Action: \(action.direction)
         \(subject == .person ? "Preserve the approved person's likeness." : "Keep this an animal character with paws, ears, muzzle and tail, never a human. Adapt gestures and props to cute animal motions.")
-        All six frames show ONLY this action: anticipation, progressive motion, expression peak and gentle recovery. Keep only the props needed for this specific action. Do not add unrelated accessories. Single solid pale gray background with no cast shadows for foreground extraction. No extra characters, captions or watermark.
+        All six frames show ONLY this action: \(action == .giggle ? "continuous expressive giggling, paws or hands tucked close throughout, with a seamless loop and no neutral recovery" : "anticipation, progressive motion, expression peak and gentle recovery"). Keep only the props needed for this specific action. Do not add unrelated accessories. Single solid pale gray background with no cast shadows for foreground extraction. No extra characters, captions or watermark.
         """
     }
 }

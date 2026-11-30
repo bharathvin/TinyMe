@@ -17,9 +17,9 @@ struct InteractionEffects: View {
                 }
                 Text("♡").font(.system(size: 15, weight: .bold, design: .rounded))
                     .foregroundStyle(Color.pink.opacity(0.7)).offset(x: 52, y: -60)
-            } else if activity == "happy" {
+            } else if activity == "happy" || activity == "giggle" {
                 ForEach(0..<3) { index in
-                    let phase = (age * 0.65 + Double(index) / 3).truncatingRemainder(dividingBy: 1)
+                    let phase = still ? Double(index) / 3 : (age * 0.65 + Double(index) / 3).truncatingRemainder(dividingBy: 1)
                     Image(systemName: "heart.fill").font(.system(size: 9 + Double(index % 2) * 3))
                         .foregroundStyle(Color.pink.opacity(still ? 0.6 : (1 - phase) * 0.8))
                         .offset(x: Double(index - 1) * 48, y: -35 - phase * 48)

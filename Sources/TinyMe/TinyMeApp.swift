@@ -81,6 +81,7 @@ final class CompanionModel: ObservableObject {
     var dragStarted: (() -> Void)?
     var dragFinished: (() -> Void)?
     var interactionSound: ((InteractionSounds.Cue) -> Void)?
+    var hoverSound: ((Bool) -> Void)?
     @Published var isFalling = false
     @Published var interactionText: String?
     var speakGreeting: ((GreetingTrigger) -> Void)?
@@ -94,7 +95,7 @@ final class CompanionModel: ObservableObject {
     var greetingSound: Bool { get { preferences.greetingSound } set { preferences.greetingSound = newValue } }
     var isQuiet: Bool { (quietUntil?.timeIntervalSinceNow ?? 0) > 0 || preferences.isQuiet(at: Date()) }
     var voiceAllowed: Bool { greetingSound && !isQuiet && !(preferences.muteDuringFocus && focusEnd != nil) }
-    var displayActivity: String { isDragging || isFalling ? "dragged" : (reactionActivity ?? locomotionActivity ?? (hoverHappy && activity == "idle" ? "happy" : activity)) }
+    var displayActivity: String { isDragging || isFalling ? "dragged" : (reactionActivity ?? locomotionActivity ?? (hoverHappy && activity == "idle" ? "giggle" : activity)) }
     var canBePlayful: Bool { !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && !isFalling && !friendshipPlaying && !hoverHappy && reactionActivity == nil && currentReminder == nil && focusEnd == nil && activity == "idle" }
     var canWander: Bool { wandering && canBePlayful }
     var visibleMessage: String? {
@@ -250,8 +251,8 @@ final class CompanionModel: ObservableObject {
     }
     func petted(preview: Bool = false) {
         guard preferences.petting, currentReminder == nil, focusEnd == nil, !isDragging, !isFalling, !isQuiet, !dashboard else { return }
-        react("happy", seconds: preview ? 5 : 2.8)
-        interactionText = ["Tickles! ♡", "Hehe! ♡", "One more? ♡"].randomElement()
+        react(preview ? "giggle" : "happy", seconds: preview ? 5 : 2.8)
+        interactionText = preview ? nil : ["Tickles! ♡", "Hehe! ♡", "One more? ♡"].randomElement()
         interactionSound?(.giggle)
     }
     func sleepySound(preview: Bool = false) {
@@ -361,6 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let character = CharacterLibrary()
     let voice = GreetingVoice()
     let interactionAudio = InteractionSounds()
+    let hoverAudio = InteractionSounds()
     private var dragSession = UUID()
     private var dropPlan: DropPlan?
     private var dropTimer: AnyCancellable?
@@ -390,6 +392,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self, self.model.preferences.interactionSounds, !self.model.isQuiet,
                   !(self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else { return }
             self.interactionAudio.play(cue, volume: self.model.preferences.volume)
+        }
+        model.hoverSound = { [weak self] playing in
+            guard let self else { return }
+            guard playing, self.model.preferences.interactionSounds, !self.model.isQuiet,
+                  !(self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else {
+                self.hoverAudio.stop(); return
+            }
+            self.hoverAudio.play(.giggle, volume: self.model.preferences.volume * 0.65)
         }
         model.chooseSound = { [weak self] in
             guard let self else { return }
@@ -572,6 +582,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard panel != nil else { return }
         if !model.preferences.interactionSounds || model.isQuiet || (model.preferences.muteDuringFocus && model.focusEnd != nil) {
             interactionAudio.stop()
+            hoverAudio.stop()
         }
         // Only appearance settings resize the character window. Opening a bubble cannot change its origin.
         if abs(panel.frame.height - model.overlayHeight) > 0.5 {

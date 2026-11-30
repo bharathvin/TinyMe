@@ -27,6 +27,7 @@ struct CompanionView: View {
                 let age = max(0, context.date.timeIntervalSince(model.hoverHappy && model.reactionActivity == nil ? model.hoverStarted : model.reactionStarted))
                 let bounce = model.reactionActivity == "landing" && !still ? sin(age * 22) * exp(-age * 7) : 0
                 let tickle = model.displayActivity == "happy" && !still ? sin(age * 16) * exp(-age * 1.2) : 0
+                let giggle = model.displayActivity == "giggle" && !still ? sin(age * 11) : 0
                 ZStack {
                     Group {
                         if library.hasArtwork {
@@ -38,7 +39,7 @@ struct CompanionView: View {
                         }
                     }
                     .scaleEffect(x: 1 + bounce * 0.09, y: 1 - bounce * 0.10, anchor: .bottom)
-                    .rotationEffect(.degrees(!still && model.isDragging ? sin(age * 7) * 3 : !still && model.displayActivity == "wave" ? sin(age * 7) * 2 : tickle * 3))
+                    .rotationEffect(.degrees(!still && model.isDragging ? sin(age * 7) * 3 : !still && model.displayActivity == "wave" ? sin(age * 7) * 2 : tickle * 3 + giggle * 1.2))
                     .offset(y: !still && model.displayActivity == "wave" ? -abs(sin(age * 8)) * 2.5 : 0)
                     InteractionEffects(activity: model.displayActivity, age: still ? 0.3 : age, still: still,
                         fallbackTears: library.hasArtwork && library.frames["teary"] == nil)
@@ -52,7 +53,8 @@ struct CompanionView: View {
             .overlay(DragPad(pressedChanged: { model.pointerDown = $0 }, clicked: {
                 model.waveHello()
             }, dragBegan: model.beginDragging, dragEnded: model.endDragging, secondaryClicked: { model.toggleQuickMenu() }))
-            .accessibilityLabel("TinyMe companion. Click to wave hello, hover for a smile, right-click for quick actions, drag to pick up.")
+            .accessibilityLabel("TinyMe companion. Click to wave hello, hover for one second to giggle with hearts, right-click for quick actions, drag to pick up.")
+            .accessibilityValue(model.displayActivity == "giggle" ? "Giggling with love" : "Ready for company")
         }
         .padding(.horizontal, 20)
         .frame(width: 340, height: model.overlayHeight)

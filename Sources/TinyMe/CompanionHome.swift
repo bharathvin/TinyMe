@@ -118,8 +118,8 @@ struct CompanionSettingsView: View {
                                 .disabled(model.currentReminder != nil || model.focusEnd != nil || model.reduceMotion || model.isQuiet)
                         }
                         toggle("Gentle pats", detail: "Rub the pointer back and forth over the character for a happy wiggle and tiny giggle. No clicking needed.", binding: $model.preferences.petting)
-                        row("A little affection", detail: "Hover for a smile, rub for a giggle, or click for a wave.") {
-                            Button("Try a pat") { model.petted(preview: true) }.disabled(model.currentReminder != nil || model.focusEnd != nil || model.isQuiet || !model.preferences.petting)
+                        row("A little affection", detail: "Hover for one second for cuddly giggles and hearts. Move away to stop, or click for a wave.") {
+                            Button("Try a giggle") { model.petted(preview: true) }.disabled(model.currentReminder != nil || model.focusEnd != nil || model.isQuiet || !model.preferences.petting)
                         }
                         toggle("Little surprises", detail: "An occasional curious glance, tiny stretch or happy wiggle. Silent, with plenty of quiet time.", binding: $model.preferences.playfulMoments)
                         row("Walking speed", detail: "From unhurried to a little more playful.") {

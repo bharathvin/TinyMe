@@ -7,7 +7,7 @@ import RoutineCore
     private var lowerEdges: [String: Int] = [:]
     func image(neighbor: BuiltinNeighbor, time: Double, sleepy: Bool, activity: String) -> NSImage? {
         let walking = activity.hasPrefix("walk-")
-        let actionSuffix = walking ? "-walk" : (["happy", "dragged", "teary", "sleep", "wave"].contains(activity) ? "-" + activity : "")
+        let actionSuffix = walking ? "-walk" : (["happy", "giggle", "dragged", "teary", "sleep", "wave"].contains(activity) ? "-" + activity : "")
         let key = neighbor.resourcePrefix + actionSuffix
         if frames[key] == nil, let url = Bundle.module.url(forResource: key, withExtension: "png", subdirectory: "StudioResources"),
            let bitmap = NSBitmapImageRep(data: (try? Data(contentsOf: url)) ?? Data()), let sheet = bitmap.cgImage,
@@ -54,10 +54,10 @@ import RoutineCore
     private var cheerful: Bool { ["happy", "celebrate", "landing"].contains(activity) }
     var body: some View {
         ZStack {
-            if let image = PixelPetFrames.shared.image(neighbor: neighbor ?? (dog ? .dog : .cat), time: teary ? max(0, time - actionStarted) : time, sleepy: sleeping || teary, activity: activity) {
+            if let image = PixelPetFrames.shared.image(neighbor: neighbor ?? (dog ? .dog : .cat), time: teary || activity == "giggle" ? max(0, time - actionStarted) : time, sleepy: sleeping || teary, activity: activity) {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 280, height: 250)
                     .scaleEffect(x: activity == "walk-left" ? -1 : 1, y: 1)
-                    .rotationEffect(.degrees(activity == "curious" ? sin(time * 2) * 5 : 0))
+                    .rotationEffect(.degrees(activity == "curious" ? sin(time * 2) * 5 : activity == "giggle" && time != 0 ? sin(time * 10) * 1.3 : 0))
                     .offset(y: sleeping ? PixelPetFrames.shared.bedOffset(neighbor: neighbor ?? (dog ? .dog : .cat)) : cheerful ? -abs(sin(time * 5)) * 5 : sin(time * 1.8) * 0.7)
                 if sleeping {
                     SleepyZzz(time: time, still: reduced || time == 0)

@@ -4,7 +4,7 @@ let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).append
 var failures = 0
 let styles = ["pixels", "paper", "plush", "toy", "clay"]
 let neighbors = ["cat", "dog", "bunny", "fox"].flatMap { animal in
-    ["", "-walk", "-happy", "-dragged", "-teary", "-sleep", "-wave"].map { "default-" + animal + $0 }
+    ["", "-walk", "-happy", "-giggle", "-dragged", "-teary", "-sleep", "-wave"].map { "default-" + animal + $0 }
 }
 for name in styles + neighbors {
     guard let data = try? Data(contentsOf: root.appendingPathComponent("\(name).png")), let bitmap = NSBitmapImageRep(data: data), bitmap.hasAlpha else {

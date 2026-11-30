@@ -19,6 +19,6 @@ final class NeighborCollectionTests: XCTestCase {
         XCTAssertEqual(Set(neighbors.map(\.id)).count, neighbors.count)
         XCTAssertEqual(Set(neighbors.map(\.name)).count, neighbors.count)
         let resources = neighbors.flatMap { neighbor in BuiltinNeighbor.animationSuffixes.map { neighbor.resourcePrefix + $0 } }
-        XCTAssertEqual(Set(resources).count, neighbors.count * 7)
+        XCTAssertEqual(Set(resources).count, neighbors.count * 8)
     }
 }

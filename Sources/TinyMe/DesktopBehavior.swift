@@ -97,13 +97,15 @@ final class DesktopWanderer {
         let hover = hoverSmile.update(at: now, inside: petArea.contains(point), eligible:
             sessionActive && panel.isVisible && !model.pointerDown && !model.isDragging && !model.isFalling &&
             !model.dashboard && !model.isQuiet && model.currentReminder == nil && model.focusEnd == nil &&
-            model.activity == "idle" && !model.friendshipPlaying)
+            model.activity == "idle" && model.reactionActivity == nil && !model.friendshipPlaying)
         if model.hoverHappy != hover {
             if hover { model.hoverStarted = now }
+            else { model.hoverSound?(false) }
             model.hoverHappy = hover
         }
+        if hoverSmile.shouldPlaySound { model.hoverSound?(true) }
         if petting.sample(x: pointer.x, y: pointer.y, at: now,
-                          eligible: model.preferences.petting && !model.pointerDown && !model.isDragging && !model.isFalling &&
+                          eligible: !hover && model.preferences.petting && !model.pointerDown && !model.isDragging && !model.isFalling &&
                             !model.dashboard && !model.controlsOpen && !model.isQuiet && model.currentReminder == nil &&
                             model.focusEnd == nil && model.reactionActivity == nil && model.activity == "idle" &&
                             petArea.contains(point) && sessionActive && panel.isVisible) {

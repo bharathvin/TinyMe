@@ -32,6 +32,7 @@ import RoutineCore
     private var petDrop: DropPlan?
     private var petting = PettingGesture()
     private var hoverSmile = HoverSmile()
+    private var hoverActive = false
     private var sessionActive = true
     private var observers = Set<AnyCancellable>()
     init(model: CompanionModel, owner: NSPanel, library: CharacterLibrary, stopWalking: @escaping () -> Void) {
@@ -123,6 +124,8 @@ import RoutineCore
         guard let model, let owner, let library else { return }
         let now = Date(); let dt = min(0.05, max(0, now.timeIntervalSince(lastTick))); lastTick = now
         guard model.preferences.friendship, library.hasArtwork, model.companionVisible, owner.isVisible, sessionActive else {
+            _ = hoverSmile.update(at: now, inside: false, eligible: false)
+            if hoverActive { model.hoverSound?(false); hoverActive = false }
             petPanel.orderOut(nil); ballPanel.orderOut(nil); cancelGame(); game = nil; petDrop = nil; petHeld = false
             let message = !model.preferences.friendship ? "Single companion mode." : "Choose a personal character in Character Studio to invite a pet."
             if model.friendshipStatus != message { model.friendshipStatus = message }
@@ -148,10 +151,15 @@ import RoutineCore
         if overBall && !wasOverBall && !ballHeld { ballPanel.orderFrontRegardless() }
         wasOverBall = overBall
         petPanel.ignoresMouseEvents = !petHeld && !petPanel.frame.insetBy(dx: 27, dy: 12).contains(pointer)
-        let hover = hoverSmile.update(at: now, inside: petPanel.frame.insetBy(dx: 35, dy: 25).contains(pointer), eligible:
+        let overPet = petPanel.frame.insetBy(dx: 35, dy: 25).contains(pointer)
+        let hover = hoverSmile.update(at: now, inside: overPet, eligible:
             !petHeld && petDrop == nil && !ballHeld && !highFivePending && !model.isQuiet &&
-            model.focusEnd == nil && model.currentReminder == nil && game?.phase == .resting)
-        let petEligible = model.preferences.petting && !petHeld && !ballHeld && !model.controlsOpen &&
+            !model.dashboard && !model.isDragging && !model.isFalling && model.activity == "idle" &&
+            model.focusEnd == nil && model.currentReminder == nil && game?.phase == .resting && now >= happyUntil)
+        if hoverActive && !hover { model.hoverSound?(false) }
+        hoverActive = hover
+        if hoverSmile.shouldPlaySound { model.hoverSound?(true) }
+        let petEligible = !hover && model.preferences.petting && !petHeld && !ballHeld && !model.controlsOpen &&
             !model.isQuiet && model.focusEnd == nil && model.currentReminder == nil && game?.phase == .resting && now > happyUntil
         if petting.sample(x: pointer.x, y: pointer.y, at: now, eligible: petEligible && petPanel.frame.insetBy(dx: 35, dy: 25).contains(pointer)) { patFriend() }
         guard var game else { return }
@@ -171,13 +179,13 @@ import RoutineCore
             cancelGame(); game.cancel(); ballPanel.orderOut(nil)
             if !petHeld {
                 let oldX = game.petX
-                let mayFollow = motionAllowed && !model.isQuiet && model.focusEnd == nil && model.currentReminder == nil && !model.isDragging && !model.controlsOpen
+                let mayFollow = !overPet && motionAllowed && !model.isQuiet && model.focusEnd == nil && model.currentReminder == nil && !model.isDragging && !model.controlsOpen
                 if mayFollow {
                     let delta = game.homeX(ownerX: owner.frame.midX) - game.petX
                     game.placePet(at: game.petX + min(abs(delta), dt * 110) * (delta < 0 ? -1 : 1))
                 }
                 positionPet(x: game.petX)
-                let pose = model.activity == "sleep" || model.focusEnd != nil ? "sleep" : now < happyUntil ? momentActivity : hover ? "happy" : abs(game.petX - oldX) > 0.1 ? (game.petX > oldX ? "walk-right" : "walk-left") : "idle"
+                let pose = model.activity == "sleep" || model.focusEnd != nil ? "sleep" : now < happyUntil ? momentActivity : hover ? "giggle" : abs(game.petX - oldX) > 0.1 ? (game.petX > oldX ? "walk-right" : "walk-left") : "idle"
                 if appearance.activity != pose { appearance.activity = pose }
             }
             self.game = game
@@ -208,10 +216,10 @@ import RoutineCore
         if game.phase == .resting && now > happyUntil && !ballHeld {
             let home = game.homeX(ownerX: owner.frame.midX)
             let delta = home - game.petX
-            if abs(delta) > 6 && !model.controlsOpen {
+            if abs(delta) > 6 && !model.controlsOpen && !overPet {
                 game.placePet(at: game.petX + min(abs(delta), dt * 110) * (delta < 0 ? -1 : 1))
             }
-            if model.preferences.playfulMoments && !model.controlsOpen && !model.dashboard && model.activity == "idle" && model.reactionActivity == nil && now >= nextMoment {
+            if !overPet && model.preferences.playfulMoments && !model.controlsOpen && !model.dashboard && model.activity == "idle" && model.reactionActivity == nil && now >= nextMoment {
                 self.game = game
                 if Bool.random() { highFive() }
                 else {
@@ -234,7 +242,7 @@ import RoutineCore
             nextMoment = now.addingTimeInterval(100)
         }
         let moving = abs(game.petX - previousX) > 0.1
-        let activity = now < happyUntil ? momentActivity : game.phase == .celebrating ? "happy" : moving ? (game.petX > previousX ? "walk-right" : "walk-left") : hover ? "happy" : "idle"
+        let activity = now < happyUntil ? momentActivity : game.phase == .celebrating ? "happy" : hover ? "giggle" : moving ? (game.petX > previousX ? "walk-right" : "walk-left") : "idle"
         if appearance.activity != activity { appearance.activity = activity }
         let hearts = hover || (now < happyUntil && momentActivity == "happy") || game.phase == .celebrating
         if appearance.hearts != hearts { appearance.hearts = hearts }
@@ -263,14 +271,18 @@ private struct FriendPetView: View {
             ZStack {
                 DefaultPixelPet(time: model.reduceMotion || reduced ? 0 : context.date.timeIntervalSinceReferenceDate,
                     activity: appearance.activity, dog: appearance.dog).scaleEffect(0.65)
-                if appearance.hearts {
+                if appearance.activity == "giggle" {
+                    InteractionEffects(activity: "giggle", age: context.date.timeIntervalSinceReferenceDate,
+                        still: model.reduceMotion || reduced, fallbackTears: false).scaleEffect(0.65)
+                } else if appearance.hearts {
                     Image(systemName: "heart.fill").font(.system(size: 13)).foregroundStyle(.pink.opacity(0.75)).offset(y: -60)
                 }
             }.frame(width: 176, height: 160)
         }.opacity(model.preferences.opacity)
         .onChange(of: appearance.activity) { activity in if activity == "sleep" { model.sleepySound() } }
         .overlay(DragPad(pressedChanged: { _ in }, clicked: clicked, dragBegan: began, dragEnded: ended))
-        .accessibilityLabel("TinyMe friend. Click to wave, hover for a smile, gently rub for pats; drag to pick up.")
+        .accessibilityLabel("TinyMe friend. Click to wave, hover for one second to giggle with hearts, gently rub for pats; drag to pick up.")
+        .accessibilityValue(appearance.activity == "giggle" ? "Giggling with love" : "Ready for company")
     }
 }
 private struct PlayBallView: View {

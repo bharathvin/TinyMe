@@ -144,7 +144,7 @@ private struct NeighborMeetView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var action = "idle"
     @State private var replay = UUID()
-    private let moments = [("idle", "Rest"), ("walk-right", "Walk"), ("happy", "Happy"), ("wave", "Wave"), ("dragged", "Picked up"), ("teary", "Little tears"), ("sleep", "Sleep")]
+    private let moments = [("idle", "Rest"), ("walk-right", "Walk"), ("happy", "Happy"), ("giggle", "Giggle"), ("wave", "Wave"), ("dragged", "Picked up"), ("teary", "Little tears"), ("sleep", "Sleep")]
     var body: some View {
         VStack(spacing: 18) {
             HStack {
@@ -153,8 +153,14 @@ private struct NeighborMeetView: View {
                 Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("Close neighbor preview")
             }
             TimelineView(.animation(minimumInterval: 0.05, paused: reduced || model.reduceMotion)) { context in
-                DefaultPixelPet(time: reduced || model.reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate,
-                    activity: action, dog: neighbor == .dog, neighbor: neighbor).id(replay)
+                ZStack {
+                    DefaultPixelPet(time: reduced || model.reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate,
+                        activity: action, dog: neighbor == .dog, neighbor: neighbor).id(replay)
+                    if action == "giggle" {
+                        InteractionEffects(activity: "giggle", age: context.date.timeIntervalSinceReferenceDate,
+                            still: reduced || model.reduceMotion, fallbackTears: false)
+                    }
+                }
             }.frame(width: 350, height: 225).background(neighbor.tint.opacity(0.65), in: RoundedRectangle(cornerRadius: 26))
             VStack(spacing: 6) {
                 Text(neighbor.name).font(.system(size: 28, weight: .bold, design: .rounded))

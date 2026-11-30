@@ -204,7 +204,7 @@ import RoutineCore
                     completed = index + 1
                 }
                 let pack = CharacterPack(name: "\(recipe.style.title) · TinyMe", framesPerSecond: 4,
-                    animationFrameRates: ["sleep": 2, "read": 2, "walk-right": 6, "walk-left": 6],
+                    animationFrameRates: ["sleep": 2, "read": 2, "giggle": 5, "walk-right": 6, "walk-left": 6],
                     oneShotAnimations: ["happy", "landing", "curious", "teary"], animations: animations)
                 try JSONEncoder().encode(pack).write(to: directory.appendingPathComponent("character.json"))
                 try JSONEncoder().encode(recipe).write(to: directory.appendingPathComponent("recipe.json"))
