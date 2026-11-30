@@ -31,6 +31,7 @@ import RoutineCore
     private var petHeld = false
     private var petDrop: DropPlan?
     private var petting = PettingGesture()
+    private var hoverSmile = HoverSmile()
     private var sessionActive = true
     private var observers = Set<AnyCancellable>()
     init(model: CompanionModel, owner: NSPanel, library: CharacterLibrary, stopWalking: @escaping () -> Void) {
@@ -38,7 +39,7 @@ import RoutineCore
         petPanel = Self.panel(title: "TinyMe Little Friend", size: NSSize(width: 176, height: 160))
         ballPanel = Self.panel(title: "TinyMe Play Ball", size: NSSize(width: 40, height: 40))
         petPanel.contentView = NSHostingView(rootView: FriendPetView(appearance: appearance, model: model,
-            clicked: { [weak self] in self?.patFriend() },
+            clicked: { [weak self] in self?.waveFriend() },
             began: { [weak self] in self?.pickUpPet() }, ended: { [weak self] in self?.releasePet() }))
         ballPanel.contentView = NSHostingView(rootView: PlayBallView(model: model,
             began: { [weak self] in self?.beginBallDrag() },
@@ -77,6 +78,11 @@ import RoutineCore
         model?.friendshipPlaying = true
         model?.friendshipStatus = "Coming over for a tiny high-five…"
     }
+    private func waveFriend() {
+        guard let model, !petHeld, petDrop == nil, game?.phase == .resting, model.currentReminder == nil else { return }
+        momentActivity = "wave"; happyUntil = Date().addingTimeInterval(2.4)
+        appearance.activity = "wave"; appearance.hearts = false
+    }
     private func patFriend() {
         guard let model, !model.isQuiet, model.currentReminder == nil, model.focusEnd == nil, game?.phase == .resting, petDrop == nil, !highFivePending else { return }
         momentActivity = "happy"; happyUntil = Date().addingTimeInterval(2.8)
@@ -91,7 +97,7 @@ import RoutineCore
         petHeld = false
         game?.placePet(at: petPanel.frame.midX)
         petDrop = DropPlan(releaseY: petPanel.frame.minY, groundY: screenArea.minY - 26,
-            peakY: petPanel.frame.minY, started: Date())
+            screenHeight: screenArea.height, started: Date())
     }
     private func beginBallDrag() {
         guard playAllowed else { return }
@@ -142,6 +148,9 @@ import RoutineCore
         if overBall && !wasOverBall && !ballHeld { ballPanel.orderFrontRegardless() }
         wasOverBall = overBall
         petPanel.ignoresMouseEvents = !petHeld && !petPanel.frame.insetBy(dx: 27, dy: 12).contains(pointer)
+        let hover = hoverSmile.update(at: now, inside: petPanel.frame.insetBy(dx: 35, dy: 25).contains(pointer), eligible:
+            !petHeld && petDrop == nil && !ballHeld && !highFivePending && !model.isQuiet &&
+            model.focusEnd == nil && model.currentReminder == nil && game?.phase == .resting)
         let petEligible = model.preferences.petting && !petHeld && !ballHeld && !model.controlsOpen &&
             !model.isQuiet && model.focusEnd == nil && model.currentReminder == nil && game?.phase == .resting && now > happyUntil
         if petting.sample(x: pointer.x, y: pointer.y, at: now, eligible: petEligible && petPanel.frame.insetBy(dx: 35, dy: 25).contains(pointer)) { patFriend() }
@@ -152,8 +161,9 @@ import RoutineCore
             petPanel.setFrameOrigin(NSPoint(x: min(area.maxX - 176, max(area.minX, petPanel.frame.minX)), y: y))
             appearance.activity = "dragged"
             if !motionAllowed || drop.isFinished(at: now) {
-                petDrop = nil; momentActivity = "happy"; happyUntil = now.addingTimeInterval(1.5)
-                appearance.activity = "happy"; model.interactionSound?(.landing)
+                petDrop = nil; momentActivity = drop.isHigh && motionAllowed ? "teary" : "happy"
+                happyUntil = now.addingTimeInterval(momentActivity == "teary" ? 3.2 : 1.5)
+                appearance.activity = momentActivity; model.interactionSound?(momentActivity == "teary" ? .teary : .landing)
             }
             return
         }
@@ -167,11 +177,12 @@ import RoutineCore
                     game.placePet(at: game.petX + min(abs(delta), dt * 110) * (delta < 0 ? -1 : 1))
                 }
                 positionPet(x: game.petX)
-                let pose = model.activity == "sleep" || model.focusEnd != nil ? "sleep" : abs(game.petX - oldX) > 0.1 ? (game.petX > oldX ? "walk-right" : "walk-left") : "idle"
+                let pose = model.activity == "sleep" || model.focusEnd != nil ? "sleep" : now < happyUntil ? momentActivity : hover ? "happy" : abs(game.petX - oldX) > 0.1 ? (game.petX > oldX ? "walk-right" : "walk-left") : "idle"
                 if appearance.activity != pose { appearance.activity = pose }
             }
             self.game = game
-            if appearance.hearts { appearance.hearts = false }
+            let hearts = hover || (now < happyUntil && momentActivity == "happy")
+            if appearance.hearts != hearts { appearance.hearts = hearts }
             return
         }
         if highFivePending {
@@ -223,9 +234,9 @@ import RoutineCore
             nextMoment = now.addingTimeInterval(100)
         }
         let moving = abs(game.petX - previousX) > 0.1
-        let activity = now < happyUntil ? momentActivity : game.phase == .celebrating ? "happy" : moving ? (game.petX > previousX ? "walk-right" : "walk-left") : "idle"
+        let activity = now < happyUntil ? momentActivity : game.phase == .celebrating ? "happy" : moving ? (game.petX > previousX ? "walk-right" : "walk-left") : hover ? "happy" : "idle"
         if appearance.activity != activity { appearance.activity = activity }
-        let hearts = (now < happyUntil && momentActivity == "happy") || game.phase == .celebrating
+        let hearts = hover || (now < happyUntil && momentActivity == "happy") || game.phase == .celebrating
         if appearance.hearts != hearts { appearance.hearts = hearts }
         if !ballHeld {
             let point = NSPoint(x: game.ballX - 20, y: min(area.maxY - 40, game.ballY - 20))
@@ -259,7 +270,7 @@ private struct FriendPetView: View {
         }.opacity(model.preferences.opacity)
         .onChange(of: appearance.activity) { activity in if activity == "sleep" { model.sleepySound() } }
         .overlay(DragPad(pressedChanged: { _ in }, clicked: clicked, dragBegan: began, dragEnded: ended))
-        .accessibilityLabel("TinyMe friend. Click or gently rub for happy pats; drag to pick up.")
+        .accessibilityLabel("TinyMe friend. Click to wave, hover for a smile, gently rub for pats; drag to pick up.")
     }
 }
 private struct PlayBallView: View {

@@ -118,7 +118,7 @@ struct CompanionSettingsView: View {
                                 .disabled(model.currentReminder != nil || model.focusEnd != nil || model.reduceMotion || model.isQuiet)
                         }
                         toggle("Gentle pats", detail: "Rub the pointer back and forth over the character for a happy wiggle and tiny giggle. No clicking needed.", binding: $model.preferences.petting)
-                        row("A little affection", detail: "Try the happy reaction. Real pats need a few gentle strokes.") {
+                        row("A little affection", detail: "Hover for a smile, rub for a giggle, or click for a wave.") {
                             Button("Try a pat") { model.petted(preview: true) }.disabled(model.currentReminder != nil || model.focusEnd != nil || model.isQuiet || !model.preferences.petting)
                         }
                         toggle("Little surprises", detail: "An occasional curious glance, tiny stretch or happy wiggle. Silent, with plenty of quiet time.", binding: $model.preferences.playfulMoments)
@@ -159,7 +159,7 @@ struct CompanionSettingsView: View {
                             Button("Try bedtime") { model.act("sleep", text: "Zzz… ♡", seconds: 8); model.sleepySound(preview: true) }
                                 .disabled(model.currentReminder != nil || model.focusEnd != nil || model.isDragging || model.isFalling)
                         }
-                        toggle("Playful landings", detail: "Release to fall to the desktop floor. Higher drops bring a brief teary pout. Reduced Motion settles immediately.", binding: $model.preferences.dropReactions)
+                        toggle("Playful landings", detail: "Release to fall to the desktop floor. Only drops from above half the display bring tiny tears. Reduced Motion settles immediately.", binding: $model.preferences.dropReactions)
                         row("A little gravity", detail: "Watch a pickup and release back to the desktop floor.") {
                             Button("Lift & release") { model.previewLift?() }
                                 .disabled(model.currentReminder != nil || model.focusEnd != nil || model.isDragging || model.isFalling || model.reduceMotion)

@@ -52,6 +52,7 @@ final class DesktopWanderer {
     private var lastPlayful: String?
     private var sessionActive = true
     private var petting = PettingGesture()
+    private var hoverSmile = HoverSmile()
     private var previewActive = false
     private var previewStarts: Date?
     init(model: CompanionModel, panel: NSPanel, canWalk: @escaping () -> Bool = { true },
@@ -93,6 +94,14 @@ final class DesktopWanderer {
                                    width: width, height: 205 * model.preferences.characterScale)
         panel.ignoresMouseEvents = !model.isDragging && !model.pointerDown && !characterRect.contains(point)
         let petArea = characterRect.insetBy(dx: width * 0.18, dy: 205 * model.preferences.characterScale * 0.12)
+        let hover = hoverSmile.update(at: now, inside: petArea.contains(point), eligible:
+            sessionActive && panel.isVisible && !model.pointerDown && !model.isDragging && !model.isFalling &&
+            !model.dashboard && !model.isQuiet && model.currentReminder == nil && model.focusEnd == nil &&
+            model.activity == "idle" && !model.friendshipPlaying)
+        if model.hoverHappy != hover {
+            if hover { model.hoverStarted = now }
+            model.hoverHappy = hover
+        }
         if petting.sample(x: pointer.x, y: pointer.y, at: now,
                           eligible: model.preferences.petting && !model.pointerDown && !model.isDragging && !model.isFalling &&
                             !model.dashboard && !model.controlsOpen && !model.isQuiet && model.currentReminder == nil &&

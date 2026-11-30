@@ -62,7 +62,7 @@ final class CharacterLibrary: ObservableObject {
         // The original personal pickup sheet ends in a smile; hold its startled section until release.
         let count = selected == "dragged" && name == "My expressive TinyMe" ? min(3, sequence.count) : sequence.count
         let elapsedFrames = max(0, time) * (speeds[selected] ?? speed)
-        let index = still ? 0 : (oneShots.contains(selected) ? min(count - 1, Int(elapsedFrames)) : Int(elapsedFrames.truncatingRemainder(dividingBy: Double(count))))
+        let index = still ? (selected == "wave" ? min(2, count - 1) : 0) : (oneShots.contains(selected) ? min(count - 1, Int(elapsedFrames)) : Int(elapsedFrames.truncatingRemainder(dividingBy: Double(count))))
         return sequence[max(0, index)]
     }
 

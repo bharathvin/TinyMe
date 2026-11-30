@@ -24,6 +24,12 @@ struct InteractionEffects: View {
                         .foregroundStyle(Color.pink.opacity(still ? 0.6 : (1 - phase) * 0.8))
                         .offset(x: Double(index - 1) * 48, y: -35 - phase * 48)
                 }
+            } else if activity == "wave" {
+                ForEach(0..<2) { index in
+                    Image(systemName: "sparkle").font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Color.pink.opacity(still ? 0.5 : 0.45 + sin(age * 5 + Double(index) * 2) * 0.2))
+                        .offset(x: index == 0 ? -57 : 58, y: index == 0 ? -45 : -22)
+                }
             } else if activity == "dragged" {
                 ForEach(0..<2) { index in
                     Text(index == 0 ? "!" : "︕").font(.system(size: 18, weight: .bold, design: .rounded))

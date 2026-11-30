@@ -7,13 +7,14 @@ public struct DropPlan {
     public let started: Date
     public let duration: Double
     public let isHigh: Bool
-    public init(releaseY: Double, groundY: Double, peakY: Double, started: Date) {
+    public init(releaseY: Double, groundY: Double, screenHeight: Double, started: Date) {
         targetY = groundY
         startY = max(groundY, releaseY)
         self.started = started
         let height = startY - targetY
         duration = height <= 0.5 ? 0 : min(1.1, max(0.12, sqrt(2 * height / 1800)))
-        isHigh = max(peakY, startY) - groundY >= 180
+        // Half-screen releases are gentle; only the actual release height counts.
+        isHigh = height > max(200, screenHeight * 0.55)
     }
     public func position(at date: Date) -> Double {
         guard duration > 0 else { return targetY }

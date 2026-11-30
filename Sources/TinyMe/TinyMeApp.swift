@@ -88,12 +88,14 @@ final class CompanionModel: ObservableObject {
     var reactionStarted = Date()
     @Published var locomotionActivity: String?
     @Published var isDragging = false
+    @Published var hoverHappy = false
+    var hoverStarted = Date()
     var wandering: Bool { get { preferences.wandering } set { preferences.wandering = newValue } }
     var greetingSound: Bool { get { preferences.greetingSound } set { preferences.greetingSound = newValue } }
     var isQuiet: Bool { (quietUntil?.timeIntervalSinceNow ?? 0) > 0 || preferences.isQuiet(at: Date()) }
     var voiceAllowed: Bool { greetingSound && !isQuiet && !(preferences.muteDuringFocus && focusEnd != nil) }
-    var displayActivity: String { isDragging || isFalling ? "dragged" : (reactionActivity ?? locomotionActivity ?? activity) }
-    var canBePlayful: Bool { !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && !isFalling && !friendshipPlaying && reactionActivity == nil && currentReminder == nil && focusEnd == nil && activity == "idle" }
+    var displayActivity: String { isDragging || isFalling ? "dragged" : (reactionActivity ?? locomotionActivity ?? (hoverHappy && activity == "idle" ? "happy" : activity)) }
+    var canBePlayful: Bool { !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && !isFalling && !friendshipPlaying && !hoverHappy && reactionActivity == nil && currentReminder == nil && focusEnd == nil && activity == "idle" }
     var canWander: Bool { wandering && canBePlayful }
     var visibleMessage: String? {
         if let reminder = currentReminder { return reminder.title }
@@ -121,9 +123,16 @@ final class CompanionModel: ObservableObject {
         return max(80, textHeight + controls)
     }
     var hasBubble: Bool { dashboard || visibleMessage != nil }
+    func waveHello() {
+        guard !isDragging && !isFalling else { return }
+        dashboard = false
+        if currentReminder == nil { message = nil; interactionText = nil }
+        react("wave", seconds: 2.4)
+        if Date().timeIntervalSince(lastHello) > 1.5 {
+            lastHello = Date(); speakGreeting?(.click)
+        }
+    }
     func toggleQuickMenu() {
-        sayHello()
-        react("happy", seconds: 2)
         guard currentReminder == nil else { return }
         dashboard.toggle(); quickMenuUntil = dashboard ? Date().addingTimeInterval(12) : nil
     }
@@ -251,13 +260,6 @@ final class CompanionModel: ObservableObject {
               preview || Date().timeIntervalSince(lastSleepSound) >= 60 else { return }
         lastSleepSound = Date(); interactionSound?(.sleepy)
     }
-    func sayHello() {
-        guard Date().timeIntervalSince(lastHello) > 1.5 else { return }
-        lastHello = Date()
-        message = preferences.idleBubbles && !preferences.greeting.isEmpty ? preferences.greeting : nil
-        actionEnds = Date().addingTimeInterval(3)
-        speakGreeting?(.click)
-    }
 
     func upsert(_ reminder: RoutineReminder) {
         var value = reminder
@@ -359,7 +361,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let character = CharacterLibrary()
     let voice = GreetingVoice()
     let interactionAudio = InteractionSounds()
-    private var dragPeakY = 0.0
     private var dragSession = UUID()
     private var dropPlan: DropPlan?
     private var dropTimer: AnyCancellable?
@@ -460,7 +461,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self else { return }
             self.dragSession = UUID()
             self.dropTimer = nil; self.dropPlan = nil
-            self.dragPeakY = self.panel.frame.minY
             self.wanderer?.rest(for: 20)
         }
         model.dragFinished = { [weak self] in self?.beginDrop() }
@@ -601,7 +601,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let now = Date()
         let area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
         let ground = DropPlan.groundY(visibleMinY: area.minY, scale: model.preferences.characterScale)
-        let plan = DropPlan(releaseY: panel.frame.minY, groundY: ground, peakY: dragPeakY, started: now)
+        let plan = DropPlan(releaseY: panel.frame.minY, groundY: ground, screenHeight: area.height, started: now)
         let motion = model.preferences.dropReactions && !model.reduceMotion && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         guard motion, plan.duration > 0 else { settleOnGround(); completeDrop(high: motion && plan.isHigh); return }
         dropPlan = plan; model.isFalling = true; model.reactionActivity = "dragged"
@@ -649,7 +649,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowDidMove(_ notification: Notification) {
         guard (notification.object as? NSWindow) === panel else { return }
         updateBubblePosition()
-        if model.isDragging { dragPeakY = max(dragPeakY, panel.frame.minY) }
         guard Date().timeIntervalSince(lastPositionSave) >= 1 else { return }
         lastPositionSave = Date()
         UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "position")
@@ -681,14 +680,17 @@ struct DragPad: NSViewRepresentable {
     var clicked: () -> Void
     var dragBegan: () -> Void
     var dragEnded: () -> Void
+    var secondaryClicked: () -> Void = {}
     func makeNSView(context: Context) -> Pad { let view = Pad(); updateNSView(view, context: context); return view }
-    func updateNSView(_ view: Pad, context: Context) { view.pressedChanged = pressedChanged; view.clicked = clicked; view.dragBegan = dragBegan; view.dragEnded = dragEnded }
+    func updateNSView(_ view: Pad, context: Context) { view.pressedChanged = pressedChanged; view.clicked = clicked; view.dragBegan = dragBegan; view.dragEnded = dragEnded; view.secondaryClicked = secondaryClicked }
 
     final class Pad: NSView {
         var pressedChanged: ((Bool) -> Void)?
         var clicked: (() -> Void)?
         var dragBegan: (() -> Void)?
         var dragEnded: (() -> Void)?
+        var secondaryClicked: (() -> Void)?
+        override func rightMouseDown(with event: NSEvent) { secondaryClicked?() }
         var down: NSPoint?
         var windowStart: NSPoint?
         var dragging = false

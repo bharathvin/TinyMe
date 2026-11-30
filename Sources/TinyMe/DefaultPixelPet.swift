@@ -7,7 +7,7 @@ import RoutineCore
     private var lowerEdges: [String: Int] = [:]
     func image(neighbor: BuiltinNeighbor, time: Double, sleepy: Bool, activity: String) -> NSImage? {
         let walking = activity.hasPrefix("walk-")
-        let actionSuffix = walking ? "-walk" : (["happy", "dragged", "teary", "sleep"].contains(activity) ? "-" + activity : "")
+        let actionSuffix = walking ? "-walk" : (["happy", "dragged", "teary", "sleep", "wave"].contains(activity) ? "-" + activity : "")
         let key = neighbor.resourcePrefix + actionSuffix
         if frames[key] == nil, let url = Bundle.module.url(forResource: key, withExtension: "png", subdirectory: "StudioResources"),
            let bitmap = NSBitmapImageRep(data: (try? Data(contentsOf: url)) ?? Data()), let sheet = bitmap.cgImage,
@@ -31,7 +31,7 @@ import RoutineCore
         }
         guard let sequence = frames[key], sequence.count == 6 else { return nil }
         let phase = max(0, time).truncatingRemainder(dividingBy: 5)
-        let index = activity == "teary" ? min(5, Int(max(0, time) * 2.2)) : activity == "sleep" ? Int(max(0, time) * 1.7) % 6 : !actionSuffix.isEmpty ? Int(max(0, time) * (walking ? 7 : 4)) % 6 : (sleepy ? 2 : (phase < 3.5 ? 0 : min(5, Int((phase - 3.5) * 4))))
+        let index = activity == "wave" && time == 0 ? 2 : activity == "teary" ? min(5, Int(max(0, time) * 2.2)) : activity == "sleep" ? Int(max(0, time) * 1.7) % 6 : !actionSuffix.isEmpty ? Int(max(0, time) * (walking ? 7 : activity == "wave" ? 5 : 4)) % 6 : (sleepy ? 2 : (phase < 3.5 ? 0 : min(5, Int((phase - 3.5) * 4))))
         return sequence[index]
     }
     func bedOffset(neighbor: BuiltinNeighbor) -> Double {

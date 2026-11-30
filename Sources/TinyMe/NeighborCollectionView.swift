@@ -144,7 +144,7 @@ private struct NeighborMeetView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var action = "idle"
     @State private var replay = UUID()
-    private let moments = [("idle", "Rest"), ("walk-right", "Walk"), ("happy", "Happy"), ("dragged", "Picked up"), ("teary", "Little tears"), ("sleep", "Sleep")]
+    private let moments = [("idle", "Rest"), ("walk-right", "Walk"), ("happy", "Happy"), ("wave", "Wave"), ("dragged", "Picked up"), ("teary", "Little tears"), ("sleep", "Sleep")]
     var body: some View {
         VStack(spacing: 18) {
             HStack {

@@ -24,7 +24,7 @@ struct CompanionBubbleView: View {
     private var quickActions: some View {
         VStack(spacing: 10) {
             HStack {
-                Text("Hey, you ♡").font(.system(size: 13, weight: .semibold, design: .rounded))
+                Text("Quick actions ♡").font(.system(size: 13, weight: .semibold, design: .rounded))
                 Spacer()
                 Menu {
                     Button("Take a walk now") { model.previewWalk?() }
