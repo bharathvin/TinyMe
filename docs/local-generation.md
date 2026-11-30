@@ -14,7 +14,7 @@ The initial candidate is [MFLUX](https://github.com/mflux-community/mflux), an M
 4. Generate one six-frame action sheet using the approved canonical image as a reference. Test alignment and whether the face stays consistent.
 5. Solve background removal/alpha explicitly. FLUX output must not be assumed to contain true transparency just because a prompt requests it.
 6. Inspect all frames at desktop size, benchmark peak memory and elapsed time, and record model, seed, prompt and version.
-7. Only if quality is adequate, connect an asynchronous generation job to Character Studio with progress, cancellation, a review step, and the ten-action contract.
+7. Only if quality is adequate, connect an asynchronous generation job to Character Studio with progress, cancellation, a review step, and the 16-action contract.
 
 Local inference avoids a per-image cloud API charge but requires downloads, storage, memory, processing time and electricity. It does not guarantee the likeness or sprite quality of the artwork generated in chat. It also does not automatically serve phone users without a capable Mac. A future mobile version can play existing packs offline while generation remains a separate product decision.
 

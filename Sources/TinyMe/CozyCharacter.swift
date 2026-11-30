@@ -12,7 +12,8 @@ struct CozyCharacter: View {
     private var shirt: Color { [lilac, Color(red: 0.68, green: 0.80, blue: 0.69), Color(red: 0.96, green: 0.72, blue: 0.69)][min(2, max(0, sweater))] }
     private var breath: Double { sin(time * 1.9) }
     private var blink: Bool { activity == "sleep" || (time > 0 && time.truncatingRemainder(dividingBy: 5.3) < 0.18) }
-    private var joyful: Bool { activity == "celebrate" || activity == "stretch" }
+    private var joyful: Bool { ["celebrate", "stretch", "happy", "landing"].contains(activity) }
+    private var walking: Bool { activity.hasPrefix("walk-") }
     private var armAngle: Double {
         switch activity {
         case "wave": return -135 + sin(time * 6) * 13
@@ -42,10 +43,10 @@ struct CozyCharacter: View {
 
     private var bodyAndArms: some View {
         ZStack {
-            Capsule().fill(cocoa).frame(width: 20, height: 26).offset(x: -17, y: 69)
-            Capsule().fill(cocoa).frame(width: 20, height: 26).offset(x: 17, y: 69)
-            Capsule().fill(Color(red: 1, green: 0.94, blue: 0.83)).frame(width: 30, height: 15).offset(x: -20, y: 81)
-            Capsule().fill(Color(red: 1, green: 0.94, blue: 0.83)).frame(width: 30, height: 15).offset(x: 20, y: 81)
+            Capsule().fill(cocoa).frame(width: 20, height: 26).rotationEffect(.degrees(walking ? sin(time * 6) * 20 : 0)).offset(x: -17, y: 69)
+            Capsule().fill(cocoa).frame(width: 20, height: 26).rotationEffect(.degrees(walking ? -sin(time * 6) * 20 : 0)).offset(x: 17, y: 69)
+            Capsule().fill(Color(red: 1, green: 0.94, blue: 0.83)).frame(width: 30, height: 15).offset(x: -20, y: 81 - (walking ? max(0, sin(time * 6)) * 5 : 0))
+            Capsule().fill(Color(red: 1, green: 0.94, blue: 0.83)).frame(width: 30, height: 15).offset(x: 20, y: 81 - (walking ? max(0, -sin(time * 6)) * 5 : 0))
             RoundedRectangle(cornerRadius: 26).fill(shirt.gradient).frame(width: 77, height: 65).offset(y: 41)
             RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.27), lineWidth: 1.5).frame(width: 27, height: 16).offset(y: 54)
             arm.rotationEffect(.degrees(activity == "stretch" ? 150 + sin(time * 1.5) * 8 : 16), anchor: .top)

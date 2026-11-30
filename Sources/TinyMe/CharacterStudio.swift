@@ -3,7 +3,9 @@ import RoutineCore
 
 struct CharacterStudio: View {
     @ObservedObject var library: CharacterLibrary
+    @ObservedObject var model: CompanionModel
     @State private var pose = "idle"
+    @State private var replay = UUID()
     @State private var confirmRemove = false
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     private let plum = Color(red: 0.39, green: 0.28, blue: 0.47)
@@ -22,6 +24,7 @@ struct CharacterStudio: View {
                         if library.hasSavedArtwork {
                             TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { context in
                                 CustomCharacterView(library: library, activity: pose, time: context.date.timeIntervalSinceReferenceDate, still: reduceMotion)
+                                    .id(replay)
                             }
                         } else {
                             VStack(spacing: 12) {
@@ -33,6 +36,7 @@ struct CharacterStudio: View {
                     Picker("Preview pose", selection: $pose) {
                         ForEach(CharacterAction.allCases) { Text($0.title).tag($0.rawValue) }
                     }.frame(width: 240)
+                    Button("Replay expression") { replay = UUID() }.font(.caption).buttonStyle(.borderless)
                     Text(library.hasSavedArtwork ? "\(CharacterAction.allCases.count - library.missingActions.count) of \(CharacterAction.allCases.count) actions ready" : "Transparent PNGs keep the desktop clear.")
                         .font(.system(size: 10)).foregroundStyle(.secondary)
                     if library.hasSavedArtwork {
@@ -77,7 +81,7 @@ struct CharacterStudio: View {
                 .font(.system(size: 10)).foregroundStyle(.secondary)
         }
         .padding(28).frame(width: 690, height: 650, alignment: .topLeading)
-        .foregroundStyle(plum).tint(plum).environment(\.colorScheme, .light)
+        .foregroundStyle(plum).tint(model.preferences.accent.color).environment(\.colorScheme, .light)
         .background(Color(red: 0.99, green: 0.97, blue: 0.94))
         .alert("Artwork couldn't be loaded", isPresented: Binding(get: { library.error != nil }, set: { if !$0 { library.error = nil } })) {
             Button("OK") { library.error = nil }

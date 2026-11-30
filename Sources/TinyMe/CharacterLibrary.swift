@@ -7,6 +7,7 @@ struct CharacterPack: Codable {
     var name: String
     var framesPerSecond: Double
     var animationFrameRates: [String: Double]?
+    var oneShotAnimations: [String]?
     var animations: [String: [String]]
 }
 
@@ -25,6 +26,7 @@ final class CharacterLibrary: ObservableObject {
     private let files = FileManager.default
     private var speed: Double = 8
     private var speeds: [String: Double] = [:]
+    private var oneShots: Set<String> = []
     private var root: URL {
         files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("TinyMe/Character", isDirectory: true)
@@ -41,6 +43,7 @@ final class CharacterLibrary: ObservableObject {
         let pack = root.appendingPathComponent("Pack", isDirectory: true)
         if let result = try? readPack(pack) {
             name = result.0.name; speed = result.0.framesPerSecond; speeds = result.0.animationFrameRates ?? [:]; frames = result.1
+            oneShots = Set(result.0.oneShotAnimations ?? [])
         }
     }
 
@@ -48,7 +51,8 @@ final class CharacterLibrary: ObservableObject {
         let key: String = activity == "focus" ? "work" : activity
         let selected = frames[key] == nil ? "idle" : key
         guard let sequence = frames[selected], !sequence.isEmpty else { return nil }
-        let index = still ? 0 : Int((max(0, time) * (speeds[selected] ?? speed)).truncatingRemainder(dividingBy: Double(sequence.count)))
+        let elapsedFrames = max(0, time) * (speeds[selected] ?? speed)
+        let index = still ? 0 : (oneShots.contains(selected) ? min(sequence.count - 1, Int(elapsedFrames)) : Int(elapsedFrames.truncatingRemainder(dividingBy: Double(sequence.count))))
         return sequence[max(0, index)]
     }
 
@@ -102,6 +106,7 @@ final class CharacterLibrary: ObservableObject {
                 _ = try files.replaceItemAt(destination, withItemAt: staging)
             } else { try files.moveItem(at: staging, to: destination) }
             name = manifest.name; speed = manifest.framesPerSecond; speeds = manifest.animationFrameRates ?? [:]; frames = loaded
+            oneShots = Set(manifest.oneShotAnimations ?? [])
             UserDefaults.standard.set("pack", forKey: "characterFormat")
             enabled = true
         } catch { self.error = error.localizedDescription }
@@ -114,7 +119,7 @@ final class CharacterLibrary: ObservableObject {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let text = "TINYME PERSONALIZED CHARACTER\n\n" + CharacterAction.styleGuide + "\n\nREQUIRED ACTIONS\n\n" +
             CharacterAction.allCases.map { "\($0.rawValue): \($0.direction)" }.joined(separator: "\n\n") +
-            "\n\nCreate the canonical still first, review likeness, then create and inspect all ten action types before importing the final pack. This brief does not include or upload a photo.\n"
+            "\n\nCreate the canonical still first, review likeness, then create and inspect every action type before importing the final pack. This brief does not include or upload a photo.\n"
         do { try text.write(to: url, atomically: true, encoding: .utf8) }
         catch { self.error = error.localizedDescription }
     }
@@ -148,7 +153,7 @@ final class CharacterLibrary: ObservableObject {
             guard bitmap.hasAlpha,
                   bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0,
                   bitmap.pixelsWide <= 2048, bitmap.pixelsHigh <= 2048 else { throw ArtworkError.invalidPack }
-            guard decodedPixels <= 24_000_000 else { throw ArtworkError.invalidPack }
+            guard decodedPixels <= 32_000_000 else { throw ArtworkError.invalidPack }
             guard bitmap.pixelsWide % address.columns == 0, bitmap.pixelsHigh % address.rows == 0 else { throw ArtworkError.invalidPack }
             let dimensions = CGSize(width: bitmap.pixelsWide / address.columns, height: bitmap.pixelsHigh / address.rows)
             if let size, size != dimensions { throw ArtworkError.invalidPack }
@@ -178,7 +183,7 @@ private enum ArtworkError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidImage: return "Choose an image smaller than 20 MB and 8192 pixels. Character artwork must be a PNG with an alpha channel."
-        case .invalidPack: return "This pack couldn't be loaded. Use matching-size PNG frames with alpha, an idle animation, and a frame rate from 1 to 30. Maximum 180 unique frames and 24 million total pixels."
+        case .invalidPack: return "This pack couldn't be loaded. Use matching-size PNG frames with alpha, an idle animation, and a frame rate from 1 to 30. Maximum 180 unique frames and 32 million total pixels."
         }
     }
 }

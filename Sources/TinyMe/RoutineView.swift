@@ -83,7 +83,7 @@ struct RoutineView: View {
         }
         .foregroundStyle(plum)
         .background(Color(red: 0.98, green: 0.96, blue: 0.93))
-        .tint(plum)
+        .tint(model.preferences.accent.color)
         .environment(\.colorScheme, .light)
         .sheet(item: $editing) { reminder in
             ReminderEditor(model: model, reminder: reminder)
@@ -175,7 +175,7 @@ private struct ReminderEditor: View {
         }
         .padding(28).frame(width: 460)
         .background(Color(red: 0.99, green: 0.97, blue: 0.94))
-        .tint(Color(red: 0.45, green: 0.33, blue: 0.58))
+        .tint(model.preferences.accent.color)
         .onChange(of: reminder.kind) { kind in
             if reminder.title.isEmpty || ReminderKind.allCases.contains(where: { $0.title == reminder.title }) { reminder.title = kind.title }
         }

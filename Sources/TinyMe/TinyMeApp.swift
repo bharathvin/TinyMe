@@ -49,11 +49,52 @@ final class CompanionModel: ObservableObject {
     @Published var routine: RoutineState
     var openRoutine: (() -> Void)?
     var openStudio: (() -> Void)?
+    var openSettings: (() -> Void)?
+    var chooseSound: (() -> Void)?
+    var resetPlacement: (() -> Void)?
+    var visibilityChanged: (() -> Void)?
+    var preferencesChanged: (() -> Void)?
+    @Published var homeSection: HomeSection = .reminders
+    @Published var controlsOpen = false
+    @Published var companionVisible = true
+    @Published var settingsError: String?
+    @Published var quietUntil: Date? {
+        didSet { UserDefaults.standard.set(quietUntil, forKey: "quietUntil") }
+    }
+    @Published var preferences: CompanionPreferences {
+        didSet {
+            if let data = try? JSONEncoder().encode(preferences) { UserDefaults.standard.set(data, forKey: "preferences.v1") }
+            preferencesChanged?()
+        }
+    }
+    var dragFinished: (() -> Void)?
+    var speakGreeting: ((Bool) -> Void)?
+    @Published var reactionActivity: String?
+    @Published var locomotionActivity: String?
+    @Published var isDragging = false
+    var wandering: Bool { get { preferences.wandering } set { preferences.wandering = newValue } }
+    var greetingSound: Bool { get { preferences.greetingSound } set { preferences.greetingSound = newValue } }
+    var isQuiet: Bool { (quietUntil?.timeIntervalSinceNow ?? 0) > 0 || preferences.isQuiet(at: Date()) }
+    var voiceAllowed: Bool { greetingSound && !isQuiet && !(preferences.muteDuringFocus && focusEnd != nil) }
+    var displayActivity: String { reactionActivity ?? locomotionActivity ?? activity }
+    var canWander: Bool { wandering && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && reactionActivity == nil && currentReminder == nil && activity == "idle" }
+    var visibleMessage: String? {
+        if let reminder = currentReminder { return reminder.title }
+        if isDragging { return preferences.idleBubbles && !preferences.pickup.isEmpty ? preferences.pickup : nil }
+        return preferences.idleBubbles || activity != "idle" ? message : nil
+    }
+    var characterBottom: Double { preferences.showName ? 30 : 0 }
+    var overlayHeight: Double {
+        let base = characterBottom + 205 * preferences.characterScale + 16
+        if dashboard { return base + 316 }
+        if let text = visibleMessage { return base + (currentReminder != nil ? 220 : (text.count > 35 ? 140 : 90)) }
+        return base
+    }
+    private var reactionEnds: Date?
+    private var lastHello = Date.distantPast
     var currentReminder: ReminderMoment? { routine.pending.first }
     var waitingCount: Int { routine.pending.count }
-    @Published var reduceMotion: Bool {
-        didSet { UserDefaults.standard.set(reduceMotion, forKey: "reduceMotion") }
-    }
+    var reduceMotion: Bool { get { preferences.reduceMotion } set { preferences.reduceMotion = newValue } }
     @Published var sweater: Int {
         didSet { UserDefaults.standard.set(sweater, forKey: "sweater") }
     }
@@ -61,7 +102,16 @@ final class CompanionModel: ObservableObject {
     private var actionEnds: Date?
 
     init() {
-        reduceMotion = UserDefaults.standard.bool(forKey: "reduceMotion")
+        if let data = UserDefaults.standard.data(forKey: "preferences.v1"),
+           let saved = try? JSONDecoder().decode(CompanionPreferences.self, from: data) { preferences = saved }
+        else {
+            var initial = CompanionPreferences()
+            initial.reduceMotion = UserDefaults.standard.bool(forKey: "reduceMotion")
+            initial.wandering = UserDefaults.standard.object(forKey: "wandering") as? Bool ?? true
+            initial.greetingSound = UserDefaults.standard.bool(forKey: "greetingSound")
+            preferences = initial
+        }
+        quietUntil = UserDefaults.standard.object(forKey: "quietUntil") as? Date
         sweater = UserDefaults.standard.integer(forKey: "sweater")
         if let data = UserDefaults.standard.data(forKey: "routine.v1"),
            let saved = try? JSONDecoder().decode(RoutineState.self, from: data) {
@@ -81,10 +131,15 @@ final class CompanionModel: ObservableObject {
 
     func tick() {
         let now = Date()
+        if let end = quietUntil, end <= now { quietUntil = nil }
+        if !isDragging, let end = reactionEnds, end <= now { reactionActivity = nil; reactionEnds = nil }
         let oldPending = routine.pending
         let oldSnoozed = routine.snoozed
         routine.evaluate(now: now)
-        if oldPending.isEmpty && !routine.pending.isEmpty { dashboard = false }
+        if oldPending.isEmpty && !routine.pending.isEmpty {
+            dashboard = false; reactionActivity = nil; reactionEnds = nil
+            speakGreeting?(false)
+        }
         if oldPending != routine.pending || oldSnoozed != routine.snoozed || Int(now.timeIntervalSince1970) % 30 == 0 {
             saveRoutine()
         }
@@ -125,6 +180,24 @@ final class CompanionModel: ObservableObject {
         if let data = try? JSONEncoder().encode(routine) { UserDefaults.standard.set(data, forKey: "routine.v1") }
     }
 
+    func react(_ name: String, seconds: Double = 2) {
+        reactionActivity = name
+        reactionEnds = Date().addingTimeInterval(seconds)
+    }
+    func beginDragging() { dashboard = false; isDragging = true; reactionActivity = "dragged"; reactionEnds = nil }
+    func endDragging() {
+        isDragging = false
+        react("landing", seconds: 1.1)
+        dragFinished?()
+    }
+    func sayHello() {
+        guard currentReminder == nil, Date().timeIntervalSince(lastHello) > 90 else { return }
+        lastHello = Date()
+        message = preferences.idleBubbles && !preferences.greeting.isEmpty ? preferences.greeting : nil
+        actionEnds = Date().addingTimeInterval(3)
+        speakGreeting?(false)
+    }
+
     func upsert(_ reminder: RoutineReminder) {
         var value = reminder
         value.title = value.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -144,17 +217,25 @@ final class CompanionModel: ObservableObject {
         dashboard = false
         act(kind.activity, text: kind.title + " ♡", seconds: 12)
     }
+    func demoReminder() {
+        dashboard = false
+        guard currentReminder == nil else { return }
+        routine.pending.append(ReminderMoment(title: "Drink water 💧", kind: .water, due: Date()))
+        reactionActivity = nil; reactionEnds = nil
+        saveRoutine(); tick()
+        speakGreeting?(false)
+    }
 
     func finishReminder(celebrate: Bool = true) {
         guard !routine.pending.isEmpty else { return }
         routine.pending.removeFirst()
         saveRoutine()
         refreshActivity()
-        if currentReminder == nil && celebrate { act("celebrate", text: "A little care goes a long way. ♡") }
+        if currentReminder == nil && celebrate { act("happy", text: "A little care goes a long way. ♡") }
     }
 
     func snoozeReminder() {
-        routine.snoozeFirst(now: Date())
+        routine.snoozeFirst(now: Date(), minutes: Double(preferences.snoozeMinutes))
         saveRoutine()
         refreshActivity()
         if currentReminder == nil { act("idle", text: "Of course. I'll be here in ten minutes.") }
@@ -216,6 +297,11 @@ final class CompanionModel: ObservableObject {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let model = CompanionModel()
     let character = CharacterLibrary()
+    let voice = GreetingVoice()
+    var wanderer: DesktopWanderer?
+    private var lastPositionSave = Date.distantPast
+    private var presentationChanges: AnyCancellable?
+    private var resizeScheduled = false
     var panel: NSPanel!
     var status: NSStatusItem!
     var routineWindow: NSWindow?
@@ -225,7 +311,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.accessory)
         model.openRoutine = { [weak self] in self?.showRoutine() }
         model.openStudio = { [weak self] in self?.showStudio() }
-        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 560),
+        model.openSettings = { [weak self] in self?.showSettings() }
+        model.speakGreeting = { [weak self] preview in
+            guard let self, preview || self.model.voiceAllowed else { return }
+            self.voice.sayHey(preview: preview, volume: self.model.preferences.volume, clip: self.model.preferences.customSoundPath)
+        }
+        model.chooseSound = { [weak self] in
+            guard let self else { return }
+            do { if let path = try self.voice.chooseClip() { self.model.preferences.customSoundPath = path } }
+            catch { self.model.settingsError = error.localizedDescription }
+        }
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: model.overlayHeight),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.title = "TinyMe Companion"
@@ -236,6 +332,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
         panel.contentView = NSHostingView(rootView: CompanionView(model: model, library: character))
+        presentationChanges = model.objectWillChange.sink { [weak self] _ in
+            guard let self, !self.resizeScheduled else { return }
+            self.resizeScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.resizeScheduled = false
+                self.resizeOverlay()
+            }
+        }
+        model.preferencesChanged = { [weak self] in self?.applyPresentation() }
+        model.visibilityChanged = { [weak self] in
+            guard let self else { return }
+            if self.model.companionVisible { self.show() } else { self.hide() }
+        }
+        model.resetPlacement = { [weak self] in self?.resetPosition() }
+        applyPresentation()
         if let raw = UserDefaults.standard.string(forKey: "position") {
             panel.setFrameOrigin(NSPointFromString(raw))
         } else if let screen = NSScreen.main {
@@ -243,13 +355,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         clampPosition()
         panel.orderFrontRegardless()
+        wanderer = DesktopWanderer(model: model, panel: panel) { [weak character] in
+            guard let character else { return false }
+            return !character.hasArtwork || (character.frames["walk-right"] != nil && character.frames["walk-left"] != nil)
+        }
+        model.dragFinished = { [weak self] in
+            guard let self else { return }
+            self.clampPosition(); self.wanderer?.rest(for: 12)
+            UserDefaults.standard.set(NSStringFromPoint(self.panel.frame.origin), forKey: "position")
+        }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "♡"
         status.button?.toolTip = "TinyMe — a little company"
         let menu = NSMenu()
         menu.addItem(withTitle: "Show TinyMe", action: #selector(show), keyEquivalent: "")
         menu.addItem(withTitle: "Open Dashboard", action: #selector(openDashboard), keyEquivalent: "")
-        menu.addItem(withTitle: "My Daily Routine…", action: #selector(showRoutine), keyEquivalent: ",")
+        menu.addItem(withTitle: "Reminders…", action: #selector(showRoutine), keyEquivalent: "")
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         menu.addItem(withTitle: "Character Studio…", action: #selector(showStudio), keyEquivalent: "")
         menu.addItem(withTitle: "Hide TinyMe", action: #selector(hide), keyEquivalent: "")
         menu.addItem(.separator())
@@ -259,7 +381,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let mainMenu = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu(title: "TinyMe")
-        for (title, action, key) in [("My Daily Routine…", #selector(showRoutine), ","), ("Character Studio…", #selector(showStudio), ""), ("Quit TinyMe", #selector(quit), "q")] {
+        for (title, action, key) in [("Reminders…", #selector(showRoutine), ""), ("Settings…", #selector(showSettings), ","), ("Character Studio…", #selector(showStudio), ""), ("Quit TinyMe", #selector(quit), "q")] {
             let item = appMenu.addItem(withTitle: title, action: action, keyEquivalent: key)
             item.target = self
         }
@@ -276,24 +398,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
-    @objc func show() { clampPosition(); panel.orderFrontRegardless() }
+    @objc func show() { model.companionVisible = true; clampPosition(); panel.orderFrontRegardless() }
     @objc func openDashboard() { model.dashboard = true; show() }
-    @objc func hide() { panel.orderOut(nil) }
+    @objc func hide() { model.companionVisible = false; panel.orderOut(nil) }
     @objc func quit() { NSApp.terminate(nil) }
-    @objc func screenChanged() { clampPosition() }
-    @objc func showRoutine() {
+    @objc func screenChanged() { wanderer?.rest(for: 5); clampPosition() }
+    @objc func showRoutine() { showHome(.reminders) }
+    @objc func showSettings() { showHome(.settings) }
+    private func showHome(_ section: HomeSection) {
+        model.homeSection = section
+        model.dashboard = false
         if routineWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 650),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 720),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-            window.title = "TinyMe — My Daily Routine"
-            window.minSize = NSSize(width: 650, height: 520)
+            window.title = "TinyMe — Your little day"
+            window.minSize = NSSize(width: 900, height: 580)
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: RoutineView(model: model))
+            window.contentView = NSHostingView(rootView: CompanionHome(model: model, library: character))
+            window.delegate = self
             window.center()
             routineWindow = window
         }
         NSApp.activate(ignoringOtherApps: true)
         routineWindow?.makeKeyAndOrderFront(nil)
+        model.controlsOpen = true
     }
 
     @objc func showStudio() {
@@ -302,14 +430,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                   styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             window.title = "TinyMe — Character Studio"
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: CharacterStudio(library: character))
+            window.contentView = NSHostingView(rootView: CharacterStudio(library: character, model: model))
+            window.delegate = self
             window.center(); studioWindow = window
         }
         NSApp.activate(ignoringOtherApps: true)
         studioWindow?.makeKeyAndOrderFront(nil)
+        model.controlsOpen = true
+    }
+
+    private func applyPresentation() {
+        guard panel != nil else { return }
+        panel.level = model.preferences.keepAbove ? .floating : .normal
+        panel.collectionBehavior = model.preferences.allDesktops ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
+        wanderer?.rest(for: 3)
+    }
+    private func resizeOverlay() {
+        guard panel != nil, abs(panel.frame.height - model.overlayHeight) > 0.5 else { return }
+        var frame = panel.frame; frame.size.height = model.overlayHeight
+        panel.setFrame(frame, display: true)
+        clampPosition()
+    }
+    private func resetPosition() {
+        guard let screen = panel.screen ?? NSScreen.main else { return }
+        wanderer?.rest(for: 15)
+        panel.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - panel.frame.width - 20, y: screen.visibleFrame.minY + 12))
+        clampPosition()
+        UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "position")
+    }
+    func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? NSWindow else { return }
+        model.controlsOpen = [routineWindow, studioWindow].compactMap { $0 }.contains {
+            $0 !== closing && $0.isVisible && !$0.isMiniaturized
+        }
+    }
+    func windowDidMiniaturize(_ notification: Notification) { updateControlsOpen() }
+    func windowDidDeminiaturize(_ notification: Notification) { updateControlsOpen() }
+    private func updateControlsOpen() {
+        model.controlsOpen = [routineWindow, studioWindow].compactMap { $0 }.contains { $0.isVisible && !$0.isMiniaturized }
     }
 
     func windowDidMove(_ notification: Notification) {
+        guard (notification.object as? NSWindow) === panel else { return }
+        guard Date().timeIntervalSince(lastPositionSave) >= 1 else { return }
+        lastPositionSave = Date()
         UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "position")
     }
 
@@ -329,18 +493,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 // Only the visible character pad starts a window drag; dashboard buttons remain clickable.
 struct DragPad: NSViewRepresentable {
     var clicked: () -> Void
-    func makeNSView(context: Context) -> Pad { let view = Pad(); view.clicked = clicked; return view }
-    func updateNSView(_ view: Pad, context: Context) { view.clicked = clicked }
+    var dragBegan: () -> Void
+    var dragEnded: () -> Void
+    func makeNSView(context: Context) -> Pad { let view = Pad(); updateNSView(view, context: context); return view }
+    func updateNSView(_ view: Pad, context: Context) { view.clicked = clicked; view.dragBegan = dragBegan; view.dragEnded = dragEnded }
 
     final class Pad: NSView {
         var clicked: (() -> Void)?
+        var dragBegan: (() -> Void)?
+        var dragEnded: (() -> Void)?
         var down: NSPoint?
         override func mouseDown(with event: NSEvent) { down = event.locationInWindow }
         override func mouseDragged(with event: NSEvent) {
             guard let start = down else { return }
             if hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 4 {
                 down = nil
+                dragBegan?()
                 window?.performDrag(with: event)
+                dragEnded?()
             }
         }
         override func mouseUp(with event: NSEvent) {

@@ -15,45 +15,68 @@ struct CompanionView: View {
             Spacer(minLength: 0)
             if model.dashboard {
                 ScrollView { dashboard.padding(.vertical, 8) }.frame(width: 320, height: 300)
-            } else if let message = model.message {
-                VStack(spacing: 8) {
-                    Text(message).font(.system(size: 13, weight: .medium, design: .rounded))
-                        .multilineTextAlignment(.center)
-                    if model.currentReminder != nil {
-                        if model.waitingCount > 1 {
-                            Text("\(model.waitingCount - 1) more little reminders waiting").font(.system(size: 10)).foregroundStyle(.secondary)
-                        }
-                        HStack {
-                            Button("Done ♡") { model.finishReminder() }
-                            Button("Snooze 10 min") { model.snoozeReminder() }
-                        }.font(.system(size: 11))
-                        Button("Dismiss") { model.finishReminder(celebrate: false) }.buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.secondary)
-                    }
-                }
-                .padding(14).frame(maxWidth: 264)
-                .background(cream, in: RoundedRectangle(cornerRadius: 20))
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(ink.opacity(0.1)))
-                .shadow(color: ink.opacity(0.08), radius: 8, y: 3)
+            } else if let message = model.visibleMessage {
+                reminderBubble(message)
+                    .transition(.scale(scale: 0.92, anchor: .bottom).combined(with: .opacity))
             }
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: model.reduceMotion || systemReduceMotion)) { context in
                 if library.hasArtwork {
-                    CustomCharacterView(library: library, activity: model.activity,
+                    CustomCharacterView(library: library, activity: model.displayActivity,
                         time: context.date.timeIntervalSinceReferenceDate, still: model.reduceMotion || systemReduceMotion)
                 } else {
                     CozyCharacter(time: model.reduceMotion || systemReduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate,
-                                  activity: model.activity, sweater: model.sweater)
+                                  activity: model.displayActivity, sweater: model.sweater)
                 }
             }
             .frame(width: 210, height: 205)
-            .overlay(DragPad { withAnimation(.easeInOut(duration: 0.2)) { model.dashboard.toggle() } })
+            .scaleEffect(model.preferences.characterScale)
+            .opacity(model.preferences.opacity)
+            .frame(width: 210 * model.preferences.characterScale, height: 205 * model.preferences.characterScale)
+            .overlay(DragPad(clicked: {
+                model.react("happy", seconds: 2)
+                withAnimation(.easeInOut(duration: 0.2)) { model.dashboard.toggle() }
+            }, dragBegan: model.beginDragging, dragEnded: model.endDragging))
             .accessibilityLabel("TinyMe companion. Click for dashboard, drag to move.")
-            Text("T I N Y M E").font(.system(size: 9, weight: .semibold, design: .rounded))
-                .foregroundStyle(ink.opacity(0.5)).padding(.bottom, 10)
+            if model.preferences.showName {
+                Text(model.preferences.nickname.isEmpty ? "TINYME" : model.preferences.nickname.uppercased())
+                    .font(.system(size: 9, weight: .semibold, design: .rounded)).tracking(3)
+                    .foregroundStyle(ink.opacity(0.5)).padding(.bottom, 10)
+            }
         }
         .padding(.horizontal, 20)
-        .frame(width: 340, height: 560)
+        .frame(width: 340, height: model.overlayHeight)
         .foregroundStyle(ink)
-        .tint(Color(red: 0.48, green: 0.36, blue: 0.65))
+        .tint(model.preferences.accent.color)
+        .animation(model.reduceMotion || systemReduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8), value: model.visibleMessage)
+    }
+
+    private func reminderBubble(_ message: String) -> some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 10) {
+                if let reminder = model.currentReminder {
+                    Label("A LITTLE MOMENT FOR YOU", systemImage: reminder.kind.symbol)
+                        .font(.system(size: 9, weight: .bold, design: .rounded)).tracking(0.8)
+                        .foregroundStyle(Color(red: 0.53, green: 0.40, blue: 0.67))
+                }
+                Text(message).font(.system(size: model.currentReminder == nil ? 14 : 16, weight: .semibold, design: .rounded))
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                if model.currentReminder != nil {
+                    if model.waitingCount > 1 {
+                        Text("\(model.waitingCount - 1) more waiting").font(.system(size: 10)).foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 8) {
+                        Button("Done ♡") { model.finishReminder() }.buttonStyle(.borderedProminent)
+                        Button("Snooze \(model.preferences.snoozeMinutes) min") { model.snoozeReminder() }.buttonStyle(.bordered)
+                    }.font(.system(size: 11)).controlSize(.small)
+                    Button("Dismiss") { model.finishReminder(celebrate: false) }.buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+            }
+            .padding(17).frame(width: 280)
+            .background(cream, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(ink.opacity(0.08)))
+            BubbleTail().fill(cream).frame(width: 20, height: 10).offset(y: -1)
+        }.shadow(color: ink.opacity(0.10), radius: 9, y: 4)
+            .environment(\.colorScheme, .light)
     }
 
     private var dashboard: some View {
@@ -109,10 +132,10 @@ struct CompanionView: View {
             }
             HStack {
                 Button("In 30 min") { model.scheduleWater(minutes: 30); model.dashboard = false }
-                Button("Try now") { model.preview(.water) }
+                Button("Try reminder") { model.demoReminder() }
             }.buttonStyle(.bordered)
             Divider()
-            HStack {
+            if !library.hasArtwork { HStack {
                 Text("Sweater").font(.caption)
                 Spacer()
                 ForEach(0..<3) { index in
@@ -122,8 +145,9 @@ struct CompanionView: View {
                             .overlay(Circle().stroke(ink.opacity(model.sweater == index ? 0.7 : 0), lineWidth: 2))
                     }.buttonStyle(.plain).accessibilityLabel("Sweater color \(index + 1)")
                 }
-            }
-            Toggle("Quiet animations", isOn: $model.reduceMotion).font(.caption)
+            } }
+            Button { model.openSettings?() } label: { Label("Settings", systemImage: "slider.horizontal.3") }
+                .buttonStyle(.plain).font(.system(size: 13, weight: .semibold))
             HStack {
                 Button("Wave") { model.act("wave", text: "Hi, you. ♡"); model.dashboard = false }
                 Button("Goodbye") { model.act("wave", text: "You did enough today. See you soon. ♡", seconds: 12); model.dashboard = false }
@@ -135,5 +159,13 @@ struct CompanionView: View {
         .background(cream, in: RoundedRectangle(cornerRadius: 24))
         .overlay(RoundedRectangle(cornerRadius: 24).stroke(ink.opacity(0.1)))
         .shadow(color: ink.opacity(0.12), radius: 10, y: 4)
+    }
+}
+
+private struct BubbleTail: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path(); p.move(to: .zero); p.addLine(to: CGPoint(x: rect.maxX, y: 0))
+        p.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.maxY), control: CGPoint(x: rect.midX + 3, y: rect.maxY))
+        p.addQuadCurve(to: .zero, control: CGPoint(x: rect.midX - 3, y: rect.maxY)); return p
     }
 }

@@ -1,0 +1,28 @@
+# Make TinyMe yours
+
+Open **Settings** from the menu bar heart, the character dashboard, or Command-comma. **Reminders** in the sidebar opens your schedule; **Settings** opens companion preferences. Character Studio stays available as a separate artwork tool.
+
+## Included controls
+
+- **Little look:** nickname, 65–140% character size, 40–100% opacity, and four accent colors.
+- **Little habits:** gentle wandering, walking speed, and gentler movement. Roaming pauses while you use controls, during active focus work, while reminders are waiting, and during quiet time. Mac Reduce Motion is also respected.
+- **Little words & sounds:** greeting/pickup bubble wording, idle chatter, optional greeting voice, volume, and imported audio. Leave a phrase blank for silence. Reminder text remains visible even when idle chatter is off.
+- **Room to focus:** mute greetings during an active focus timer, scheduled quiet hours, and a temporary 30-minute quiet period. Quiet time pauses roaming and audio, not reminder delivery. Quiet hours can cross midnight; equal start/end times mean no quiet interval.
+- **Gentle nudges:** choose 5, 10, 15 or 30 minutes for snooze, and try an actual water-reminder bubble.
+- **A place on your desktop:** window level, all Spaces versus one desktop, nickname label, hide/show, corner recovery, and Character Studio.
+
+Preferences save on the Mac. Existing reminder times and imported artwork are not reset when preferences change. Older preference records gain defaults for newly added fields.
+
+## Greeting audio
+
+Voice is off by default. Enable **Say hello out loud** to hear occasional greetings, or press **Play** for a preview. Automatic greetings have a 90-second cooldown. The default is the Mac's English voice saying “Hey!” with a soft volume and slightly raised pitch; it is not a copied voice recording from another app. Playback quality depends on the installed system voice.
+
+**Choose sound…** imports an MP3, WAV, M4A, AIFF or CAF clip up to 3 MB and 10 seconds. Files are copied into TinyMe's Application Support folder. **Use the Mac's voice instead** switches back without deleting the original file. Preview is explicit and can play during quiet time; automatic sounds honor quiet time and focus muting.
+
+## Useful next additions
+
+Launch at login, a presentation-pause shortcut, per-reminder advance notice, and a compact missed-reminder summary would be useful follow-ups. They are not enabled or represented as working controls in this version. Automatic meeting/screen-sharing detection would need its own design and permission review.
+
+## Verification
+
+The running app was checked for separate sidebar sections, live size changes, theme changes, quiet-hours fields, a reminder showing the chosen 15-minute snooze, saved settings after relaunch, and a drag followed by its landing pose. Test values were restored afterward. Unit tests cover settings defaults/migration, out-of-range values, quiet intervals across midnight, and movement bounds. Audio quality, imported-file playback, physical sleep/wake and external-monitor behavior still need manual checks.

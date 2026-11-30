@@ -1,0 +1,80 @@
+import Foundation
+
+public enum AccentTheme: String, Codable, CaseIterable, Identifiable {
+    case lavender, sage, peach, sky
+    public var id: String { rawValue }
+}
+
+public struct CompanionPreferences: Codable, Equatable {
+    public var nickname = "TinyMe"
+    public var characterScale = 1.0
+    public var opacity = 1.0
+    public var wandering = true
+    public var walkSpeed = 30.0
+    public var reduceMotion = false
+    public var idleBubbles = true
+    public var greeting = "Hey 👋"
+    public var pickup = "Whee! ✨"
+    public var greetingSound = false
+    public var volume = 0.35
+    public var customSoundPath: String?
+    public var muteDuringFocus = true
+    public var quietHours = false
+    public var quietStart = 22 * 60
+    public var quietEnd = 8 * 60
+    public var snoozeMinutes = 10
+    public var keepAbove = true
+    public var allDesktops = true
+    public var showName = true
+    public var accent: AccentTheme = .lavender
+    public init() {}
+
+    public func isQuiet(at date: Date, calendar: Calendar = .current) -> Bool {
+        guard quietHours, quietStart != quietEnd else { return false }
+        let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        return quietStart < quietEnd ? (minute >= quietStart && minute < quietEnd) : (minute >= quietStart || minute < quietEnd)
+    }
+
+    public mutating func normalize() {
+        characterScale = characterScale.isFinite ? min(1.4, max(0.65, characterScale)) : 1
+        opacity = opacity.isFinite ? min(1, max(0.4, opacity)) : 1
+        walkSpeed = walkSpeed.isFinite ? min(55, max(15, walkSpeed)) : 30
+        volume = volume.isFinite ? min(1, max(0, volume)) : 0.35
+        quietStart = min(1439, max(0, quietStart)); quietEnd = min(1439, max(0, quietEnd))
+        if ![5, 10, 15, 30].contains(snoozeMinutes) { snoozeMinutes = 10 }
+        nickname = String(nickname.prefix(24))
+        greeting = String(greeting.prefix(100)); pickup = String(pickup.prefix(100))
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case nickname, characterScale, opacity, wandering, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
+        case greetingSound, volume, customSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
+        case keepAbove, allDesktops, showName, accent
+    }
+    public init(from decoder: Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        nickname = try c.decodeIfPresent(String.self, forKey: .nickname) ?? nickname
+        characterScale = try c.decodeIfPresent(Double.self, forKey: .characterScale) ?? characterScale
+        opacity = try c.decodeIfPresent(Double.self, forKey: .opacity) ?? opacity
+        wandering = try c.decodeIfPresent(Bool.self, forKey: .wandering) ?? wandering
+        walkSpeed = try c.decodeIfPresent(Double.self, forKey: .walkSpeed) ?? walkSpeed
+        reduceMotion = try c.decodeIfPresent(Bool.self, forKey: .reduceMotion) ?? reduceMotion
+        idleBubbles = try c.decodeIfPresent(Bool.self, forKey: .idleBubbles) ?? idleBubbles
+        greeting = try c.decodeIfPresent(String.self, forKey: .greeting) ?? greeting
+        pickup = try c.decodeIfPresent(String.self, forKey: .pickup) ?? pickup
+        greetingSound = try c.decodeIfPresent(Bool.self, forKey: .greetingSound) ?? greetingSound
+        volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? volume
+        customSoundPath = try c.decodeIfPresent(String.self, forKey: .customSoundPath)
+        muteDuringFocus = try c.decodeIfPresent(Bool.self, forKey: .muteDuringFocus) ?? muteDuringFocus
+        quietHours = try c.decodeIfPresent(Bool.self, forKey: .quietHours) ?? quietHours
+        quietStart = try c.decodeIfPresent(Int.self, forKey: .quietStart) ?? quietStart
+        quietEnd = try c.decodeIfPresent(Int.self, forKey: .quietEnd) ?? quietEnd
+        snoozeMinutes = try c.decodeIfPresent(Int.self, forKey: .snoozeMinutes) ?? snoozeMinutes
+        keepAbove = try c.decodeIfPresent(Bool.self, forKey: .keepAbove) ?? keepAbove
+        allDesktops = try c.decodeIfPresent(Bool.self, forKey: .allDesktops) ?? allDesktops
+        showName = try c.decodeIfPresent(Bool.self, forKey: .showName) ?? showName
+        accent = AccentTheme(rawValue: try c.decodeIfPresent(String.self, forKey: .accent) ?? "") ?? .lavender
+        normalize()
+    }
+}

@@ -17,13 +17,13 @@ A character pack is a local folder with `character.json` and transparent PNG ima
 }
 ```
 
-This abbreviated example loads three action types. A complete personalized pack provides all ten: `idle`, `wave`, `water`, `meal`, `stretch`, `exercise`, `read`, `work`, `sleep`, `celebrate`. The `focus` activity maps to `work`. Unprovided activity types use `idle`.
+This abbreviated example loads three action types. A complete personalized pack provides all 16: `idle`, `wave`, `water`, `meal`, `stretch`, `exercise`, `read`, `work`, `sleep`, `celebrate`, `happy`, `curious`, `dragged`, `landing`, `walk-right`, `walk-left`. The `focus` activity maps to `work`. Unprovided activity types use `idle`.
 
 A frame address is either a plain PNG filename or `filename.png#column,row,columns,rows`. Coordinates start at the top-left, with zero-based column/row indices. A 1536×1024 sheet divided into three columns and two rows yields six 512×512 frames. The renderer extracts tiles in memory; source artwork stays intact.
 
-All decoded frames must have matching dimensions and alpha channels. Images must be at most 2048×2048 and 8 MB each, with at most 24 million total source pixels, 180 unique frame addresses, and 60 playback entries per action. Frame rates are 1–30. Nested paths, absolute paths and symlinks outside the chosen pack are rejected. Only referenced images and the manifest are copied into app storage. Check transparency visually: an alpha channel alone does not prove that a background is clear.
+All decoded frames must have matching dimensions and alpha channels. Images must be at most 2048×2048 and 8 MB each, with at most 32 million total source pixels, 180 unique frame addresses, and 60 playback entries per action. Frame rates are 1–30. Nested paths, absolute paths and symlinks outside the chosen pack are rejected. Only referenced images and the manifest are copied into app storage. Check transparency visually: an alpha channel alone does not prove that a background is clear.
 
-Repeat a frame address to hold a pose, such as keeping the open-eyed idle frame for several seconds before a short blink. Use slower playback for reading, stretching, meals and sleep. Every activity change restarts its animation. Reduced Motion uses a still frame.
+Repeat a frame address to hold a pose, such as keeping the open-eyed idle frame for several seconds before a short blink. Use slower playback for reading, stretching, meals and sleep. Every activity change restarts its animation. Optional `oneShotAnimations` lists actions that play once and hold their last frame, such as happy, curious and landing. Character Studio has a Replay expression button. Wandering requires both walk directions in an imported pack, so an older pack does not slide its idle pose across the desktop. Reduced Motion uses a still frame.
 
 ## Identity and expression
 
@@ -36,3 +36,7 @@ Generation and import are separate. Choosing a reference photo does not currentl
 ## Future mobile support
 
 PNG images, JSON manifests, and action names are platform-neutral. A future phone app can reuse these assets and schema. Platform-specific scheduling, notifications and UI still need implementation; the existing Mac overlay should not be assumed to work on phones.
+
+## Runtime reactions
+
+Walking, drag, landing and click reactions are display states layered over the actual reminder/focus activity. A drag reaction does not dismiss a reminder or reset a focus timer. Current reminder text remains available. Expression peaks use facial and body changes; missed tasks never trigger sadness or punishment.
