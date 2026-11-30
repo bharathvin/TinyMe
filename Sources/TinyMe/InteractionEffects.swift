@@ -1,0 +1,45 @@
+import SwiftUI
+
+/// Style-independent accents also work with imported people and animal packs.
+struct InteractionEffects: View {
+    let activity: String
+    let age: Double
+    let still: Bool
+    var body: some View {
+        ZStack {
+            if activity == "teary" {
+                ForEach(0..<4) { index in
+                    let phase = (age * 1.6 + Double(index % 2) * 0.5).truncatingRemainder(dividingBy: 1)
+                    Tear().fill(Color(red: 0.35, green: 0.75, blue: 1).opacity(still ? 0.85 : 1 - phase * 0.8))
+                        .frame(width: 6, height: 10)
+                        .offset(x: (index < 2 ? -1 : 1) * (24 + phase * 9), y: -42 + phase * 38)
+                }
+                Text("♡").font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.pink.opacity(0.7)).offset(x: 52, y: -60)
+            } else if activity == "dragged" {
+                ForEach(0..<2) { index in
+                    Image(systemName: "sparkle").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.95, green: 0.69, blue: 0.36))
+                        .opacity(still ? 0.8 : 0.5 + sin(age * 5 + Double(index) * 2) * 0.3)
+                        .offset(x: index == 0 ? -65 : 64, y: index == 0 ? -38 : -8)
+                }
+            } else if activity == "landing" && age < 0.65 {
+                ForEach(0..<2) { index in
+                    Ellipse().stroke(Color.purple.opacity((1 - age / 0.65) * 0.35), lineWidth: 2)
+                        .frame(width: 13 + age * 28, height: 5 + age * 8)
+                        .offset(x: (index == 0 ? -1 : 1) * (40 + age * 18), y: 85)
+                }
+            }
+        }.frame(width: 210, height: 205).accessibilityHidden(true)
+    }
+}
+private struct Tear: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY * 0.65), control: CGPoint(x: rect.maxX, y: rect.midY))
+        path.addCurve(to: CGPoint(x: rect.minX, y: rect.maxY * 0.65), control1: CGPoint(x: rect.maxX, y: rect.maxY * 1.15), control2: CGPoint(x: rect.minX, y: rect.maxY * 1.15))
+        path.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.midY))
+        return path
+    }
+}

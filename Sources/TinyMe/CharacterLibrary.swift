@@ -56,7 +56,8 @@ final class CharacterLibrary: ObservableObject {
 
     func image(for activity: String, time: Double, still: Bool) -> NSImage? {
         let key: String = activity == "focus" ? "work" : activity
-        let selected = frames[key] == nil ? "idle" : key
+        let fallback = key == "teary" && frames["dragged"] != nil ? "dragged" : "idle"
+        let selected = frames[key] == nil ? fallback : key
         guard let sequence = frames[selected], !sequence.isEmpty else { return nil }
         let elapsedFrames = max(0, time) * (speeds[selected] ?? speed)
         let index = still ? 0 : (oneShots.contains(selected) ? min(sequence.count - 1, Int(elapsedFrames)) : Int(elapsedFrames.truncatingRemainder(dividingBy: Double(sequence.count))))

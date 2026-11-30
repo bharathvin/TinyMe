@@ -3,7 +3,7 @@ import Foundation
 /// Every personalized character uses the same identity-independent action contract.
 public enum CharacterAction: String, CaseIterable, Identifiable, Codable {
     case idle, wave, water, meal, stretch, exercise, read, work, sleep, celebrate
-    case happy, curious, dragged, landing
+    case happy, curious, dragged, landing, teary
     case walkRight = "walk-right"
     case walkLeft = "walk-left"
     public var id: String { rawValue }
@@ -23,6 +23,7 @@ public enum CharacterAction: String, CaseIterable, Identifiable, Codable {
         case .curious: return "Curious"
         case .dragged: return "Picked up"
         case .landing: return "Set down"
+        case .teary: return "Little tears"
         case .walkRight: return "Walking right"
         case .walkLeft: return "Walking left"
         }
@@ -42,6 +43,7 @@ public enum CharacterAction: String, CaseIterable, Identifiable, Codable {
         case .happy: return "Eyes squeeze into joyful crescents, mouth opens into a happy grin, fists tuck beside cheeks and knees bounce."
         case .curious: return "Head tilts, one eyebrow lifts and bright eyes glance around before a warm little smile."
         case .dragged: return "Raised eyebrows, round surprised eyes and a tiny O mouth while the feet gently dangle. Playful, never distressed."
+        case .teary: return "A brief cute pout after a surprising landing: inner eyebrows raised, eyes gently squeezed with two tiny sparkling tears, quivering lower lip, hands near cheeks; then wipe tears and recover a relieved smile. Playful cartoon drama, no injury or pain. For animals use lowered ears, tiny tears, a paw wiping the cheek, then a warm recovered smile."
         case .landing: return "A soft knee bend, small squash and relieved smile as the character settles after being set down."
         case .walkRight: return "A cheerful right-facing walk cycle with alternating feet, opposite arm swing and a small head bob."
         case .walkLeft: return "A cheerful left-facing walk cycle with alternating feet, opposite arm swing and a small head bob."

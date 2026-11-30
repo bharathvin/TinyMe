@@ -205,11 +205,11 @@ import RoutineCore
                 }
                 let pack = CharacterPack(name: "\(recipe.style.title) · TinyMe", framesPerSecond: 4,
                     animationFrameRates: ["sleep": 2, "read": 2, "walk-right": 6, "walk-left": 6],
-                    oneShotAnimations: ["happy", "landing", "curious"], animations: animations)
+                    oneShotAnimations: ["happy", "landing", "curious", "teary"], animations: animations)
                 try JSONEncoder().encode(pack).write(to: directory.appendingPathComponent("character.json"))
                 try JSONEncoder().encode(recipe).write(to: directory.appendingPathComponent("recipe.json"))
                 packURL = directory; packEngineName = engine.title; try rememberDraft()
-                status = "16 actions created. Review the pack before applying it."
+                status = "\(CharacterAction.allCases.count) actions created. Review the pack before applying it."
             } catch { report(error) }
             busy = false; job = nil
         }

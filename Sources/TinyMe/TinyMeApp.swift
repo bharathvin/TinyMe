@@ -72,9 +72,14 @@ final class CompanionModel: ObservableObject {
             preferencesChanged?()
         }
     }
+    var dragStarted: (() -> Void)?
     var dragFinished: (() -> Void)?
+    var interactionSound: ((InteractionSounds.Cue) -> Void)?
+    @Published var isFalling = false
+    @Published var interactionText: String?
     var speakGreeting: ((Bool) -> Void)?
     @Published var reactionActivity: String?
+    var reactionStarted = Date()
     @Published var locomotionActivity: String?
     @Published var isDragging = false
     var wandering: Bool { get { preferences.wandering } set { preferences.wandering = newValue } }
@@ -82,10 +87,11 @@ final class CompanionModel: ObservableObject {
     var isQuiet: Bool { (quietUntil?.timeIntervalSinceNow ?? 0) > 0 || preferences.isQuiet(at: Date()) }
     var voiceAllowed: Bool { greetingSound && !isQuiet && !(preferences.muteDuringFocus && focusEnd != nil) }
     var displayActivity: String { reactionActivity ?? locomotionActivity ?? activity }
-    var canBePlayful: Bool { !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && reactionActivity == nil && currentReminder == nil && focusEnd == nil && activity == "idle" }
+    var canBePlayful: Bool { !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && !isFalling && reactionActivity == nil && currentReminder == nil && focusEnd == nil && activity == "idle" }
     var canWander: Bool { wandering && canBePlayful }
     var visibleMessage: String? {
         if let reminder = currentReminder { return reminder.title }
+        if let interactionText, preferences.idleBubbles { return interactionText }
         if isDragging { return preferences.idleBubbles && !preferences.pickup.isEmpty ? preferences.pickup : nil }
         return preferences.idleBubbles || activity != "idle" ? message : nil
     }
@@ -147,12 +153,12 @@ final class CompanionModel: ObservableObject {
         let now = Date()
         if dashboard, !bubbleHovered, let until = quickMenuUntil, until <= now { dashboard = false; quickMenuUntil = nil }
         if let end = quietUntil, end <= now { quietUntil = nil }
-        if !isDragging, let end = reactionEnds, end <= now { reactionActivity = nil; reactionEnds = nil }
+        if !isDragging && !isFalling, let end = reactionEnds, end <= now { reactionActivity = nil; reactionEnds = nil; interactionText = nil }
         let oldPending = routine.pending
         let oldSnoozed = routine.snoozed
         routine.evaluate(now: now)
         if oldPending.isEmpty && !routine.pending.isEmpty {
-            dashboard = false; reactionActivity = nil; reactionEnds = nil
+            dashboard = false; reactionActivity = nil; reactionEnds = nil; interactionText = nil
             speakGreeting?(false)
         }
         if oldPending != routine.pending || oldSnoozed != routine.snoozed || Int(now.timeIntervalSince1970) % 30 == 0 {
@@ -196,14 +202,28 @@ final class CompanionModel: ObservableObject {
     }
 
     func react(_ name: String, seconds: Double = 2) {
+        reactionStarted = Date()
         reactionActivity = name
         reactionEnds = Date().addingTimeInterval(seconds)
     }
-    func beginDragging() { dashboard = false; isDragging = true; reactionActivity = "dragged"; reactionEnds = nil }
+    func beginDragging() {
+        dashboard = false; isDragging = true; isFalling = false; interactionText = nil
+        reactionStarted = Date(); reactionActivity = "dragged"; reactionEnds = nil
+        dragStarted?(); interactionSound?(.pickup)
+    }
     func endDragging() {
         isDragging = false
-        react("landing", seconds: 1.1)
         dragFinished?()
+    }
+    func finishLanding(high: Bool) {
+        isFalling = false
+        guard currentReminder == nil else { reactionActivity = nil; interactionText = nil; return }
+        guard preferences.dropReactions else {
+            reactionActivity = nil; interactionText = nil; interactionSound?(.landing); return
+        }
+        react(high ? "teary" : "landing", seconds: high ? 3.2 : 1.2)
+        interactionText = high ? "Oof… tiny tears. I’m okay! ♡" : "Soft landing. Ta-da! ✨"
+        interactionSound?(high ? .teary : .landing)
     }
     func sayHello() {
         guard currentReminder == nil, Date().timeIntervalSince(lastHello) > 90 else { return }
@@ -313,6 +333,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let model = CompanionModel()
     let character = CharacterLibrary()
     let voice = GreetingVoice()
+    let interactionAudio = InteractionSounds()
+    private var dragRestingY = 0.0
+    private var dragPeakY = 0.0
+    private var dropPlan: DropPlan?
+    private var dropTimer: AnyCancellable?
     var wanderer: DesktopWanderer?
     private var lastPositionSave = Date.distantPast
     private var presentationChanges: AnyCancellable?
@@ -331,6 +356,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.speakGreeting = { [weak self] preview in
             guard let self, preview || self.model.voiceAllowed else { return }
             self.voice.sayHey(preview: preview, volume: self.model.preferences.volume, clip: self.model.preferences.customSoundPath)
+        }
+        model.interactionSound = { [weak self] cue in
+            guard let self, self.model.preferences.interactionSounds, !self.model.isQuiet,
+                  !(self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else { return }
+            self.interactionAudio.play(cue, volume: self.model.preferences.volume)
         }
         model.chooseSound = { [weak self] in
             guard let self else { return }
@@ -393,11 +423,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.model.dashboard = false
             self.wanderer?.previewStroll()
         }
-        model.dragFinished = { [weak self] in
+        model.dragStarted = { [weak self] in
             guard let self else { return }
-            self.clampPosition(); self.wanderer?.rest(for: 20, reanchor: true)
-            UserDefaults.standard.set(NSStringFromPoint(self.panel.frame.origin), forKey: "position")
+            self.dropTimer = nil; self.dropPlan = nil
+            self.dragRestingY = self.panel.frame.minY; self.dragPeakY = self.dragRestingY
+            self.wanderer?.rest(for: 20)
         }
+        model.dragFinished = { [weak self] in self?.beginDrop() }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "♡"
         status.button?.toolTip = "TinyMe — a little company"
@@ -484,6 +516,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func resizeOverlay() {
         guard panel != nil else { return }
+        if !model.preferences.interactionSounds || model.isQuiet || (model.preferences.muteDuringFocus && model.focusEnd != nil) {
+            interactionAudio.stop()
+        }
         // Only appearance settings resize the character window. Opening a bubble cannot change its origin.
         if abs(panel.frame.height - model.overlayHeight) > 0.5 {
             var frame = panel.frame; frame.size.height = model.overlayHeight
@@ -506,7 +541,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // An explicitly clicked menu can take keyboard focus; scheduled reminders never interrupt typing.
         if model.dashboard && !bubblePanel.isKeyWindow { bubblePanel.makeKeyAndOrderFront(nil) }
     }
+    private func beginDrop() {
+        clampPosition()
+        let now = Date()
+        let area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
+        let restingY = min(max(dragRestingY, area.minY), max(area.minY, area.maxY - panel.frame.height))
+        let plan = DropPlan(releaseY: panel.frame.minY, restingY: restingY, peakY: dragPeakY, started: now)
+        let motion = model.preferences.dropReactions && !model.reduceMotion && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        guard motion, plan.duration > 0 else { completeDrop(high: motion && plan.isHigh); return }
+        dropPlan = plan; model.isFalling = true; model.reactionActivity = "dragged"
+        dropTimer = Timer.publish(every: 1.0 / 60, on: .main, in: .common).autoconnect().sink { [weak self] _ in
+            guard let self, let plan = self.dropPlan else { return }
+            let now = Date()
+            if self.model.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || !self.model.companionVisible {
+                self.completeDrop(high: false); return
+            }
+            self.panel.setFrameOrigin(NSPoint(x: self.panel.frame.minX, y: plan.position(at: now)))
+            if plan.isFinished(at: now) { self.completeDrop(high: plan.isHigh) }
+        }
+    }
+    private func completeDrop(high: Bool) {
+        dropTimer = nil; dropPlan = nil
+        clampPosition(); model.finishLanding(high: high)
+        wanderer?.rest(for: high ? 30 : 20, reanchor: true)
+        UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "position")
+    }
     private func resetPosition() {
+        dropTimer = nil; dropPlan = nil; model.isFalling = false
         guard let screen = panel.screen ?? NSScreen.main else { return }
         panel.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - panel.frame.width - 20, y: screen.visibleFrame.minY + 12))
         clampPosition()
@@ -528,6 +589,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowDidMove(_ notification: Notification) {
         guard (notification.object as? NSWindow) === panel else { return }
         updateBubblePosition()
+        if model.isDragging { dragPeakY = max(dragPeakY, panel.frame.minY) }
         guard Date().timeIntervalSince(lastPositionSave) >= 1 else { return }
         lastPositionSave = Date()
         UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "position")

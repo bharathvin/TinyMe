@@ -26,7 +26,7 @@ Choose **OpenAI · cloud** to use your own key stored in macOS Keychain, or **On
 4. Expand **Set up on-device creation** and install the local engine once. This needs an Apple Silicon Mac and macOS 14+ for foreground extraction. No cloud API key is required.
 5. Click **Create my little companion**. The first run downloads model weights; later runs reuse the local cache. Allow around 15 GB for model files, plus environment, temporary files and creations; keep at least 25 GB free. Downloads can fail or take time.
 6. Check the draft's face, hair, colors and edges. Use a new variation or change details if needed. **Use this character** explicitly applies the still portrait. It does not replace a reviewed character automatically.
-7. Once the portrait looks right, choose **Create 16 matching animations**. Every action uses that canonical portrait and its saved style recipe, even if the editor is changed later.
+7. Once the portrait looks right, choose **Create 17 matching animations**. Every action uses that canonical portrait and its saved style recipe, even if the editor is changed later.
 8. Review all poses with the preview menu before **Use this animation pack**. AI sheets may contain alignment or anatomy errors. This is an experimental local pipeline, not a guarantee of production-ready animation or exact likeness.
 
 Portraits use 768 or 1024 pixels. Animation sheets use six 512×512 cells in a 1536×1024 grid. macOS Vision removes the foreground separately in each cell. The app rejects processing failures instead of silently applying a rectangular background. Missing or malformed model output leaves the desktop character intact. Stop creation terminates the inference process; setup completes as a separate installation step.
@@ -45,4 +45,6 @@ On the development M5 Mac, the isolated installation, 1024-pixel local cat creat
 
 A six-cell animation sheet was generated and extracted, but visual review found invented accessories. Prompts were subsequently narrowed to each activity. A complete 16-action local pack and all 15 subject/style combinations have not been visually qualified. The photo-to-plush test also invented glasses, so accessory instructions were refined. Likeness and motion quality remain experimental. The existing reviewed personal pack was preserved.
 
-Run `swift test` for the 38 routine, movement, preference, studio-recipe and mocked OpenAI checks. Run `swift scripts/check-studio-assets.swift` to check all nine public style/default assets for grid dimensions, alpha at cell corners and visible foregrounds. These are structural checks, not a substitute for visual review.
+Run `swift test` for the 42 routine, movement, preference, studio-recipe and mocked OpenAI checks. Run `swift scripts/check-studio-assets.swift` to check all nine public style/default assets for grid dimensions, alpha at cell corners and visible foregrounds. These are structural checks, not a substitute for visual review.
+
+New packs now include a seventeenth action, **Little tears**, with a brief pout and recovery. Existing 16-action packs remain compatible: TinyMe uses the pickup expression plus lightweight tear accents when no teary sheet is present. The original reviewed artwork is preserved.

@@ -14,12 +14,23 @@ struct CompanionView: View {
         VStack(spacing: 8) {
             Spacer(minLength: 0)
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: model.reduceMotion || systemReduceMotion)) { context in
-                if library.hasArtwork {
-                    CustomCharacterView(library: library, activity: model.displayActivity,
-                        time: context.date.timeIntervalSinceReferenceDate, still: model.reduceMotion || systemReduceMotion)
-                } else {
-                    DefaultPixelPet(time: model.reduceMotion || systemReduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate,
-                            activity: model.displayActivity, dog: defaultPet == "dog")
+                let still = model.reduceMotion || systemReduceMotion
+                let age = max(0, context.date.timeIntervalSince(model.reactionStarted))
+                let bounce = model.reactionActivity == "landing" && !still ? sin(age * 22) * exp(-age * 7) : 0
+                ZStack {
+                    Group {
+                        if library.hasArtwork {
+                            CustomCharacterView(library: library, activity: model.displayActivity,
+                                time: context.date.timeIntervalSinceReferenceDate, still: still)
+                        } else {
+                            DefaultPixelPet(time: still ? 0 : context.date.timeIntervalSinceReferenceDate,
+                                activity: model.displayActivity, dog: defaultPet == "dog")
+                        }
+                    }
+                    .scaleEffect(x: 1 + bounce * 0.09, y: 1 - bounce * 0.10, anchor: .bottom)
+                    .rotationEffect(.degrees(!still && model.isDragging ? sin(age * 5) * 4 : 0))
+                    InteractionEffects(activity: model.displayActivity, age: still ? 0.3 : age, still: still)
+                        .allowsHitTesting(false)
                 }
             }
             .frame(width: 210, height: 205)

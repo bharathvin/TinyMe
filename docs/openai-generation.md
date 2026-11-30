@@ -12,7 +12,7 @@ TinyMe supports two explicit providers in Character Studio. Changing providers d
 6. Choose My photo, Little cat or Little dog and a style. For a person with existing artwork, **My current desktop character** is initially selected as the likeness reference. Choose **My uploaded photo** to use the saved photo instead. Uploading a new photo selects that photo automatically.
 7. Choose medium or high quality under Quality & variations. Both OpenAI portrait options use 1024×1024 pixels. OpenAI does not use the local variation seed.
 8. Click Create and review the cloud disclosure. Confirm **Generate 1 image (paid)** to send one request. Check the new draft before applying it.
-9. After approving likeness, you can request 16 matching animation sheets. This requires a separate confirmation for up to 16 paid sequential requests. Sheets are 1536×1024, six cells each, and use the saved canonical draft as the reference. Review all actions before applying the pack.
+9. After approving likeness, you can request 17 matching animation sheets. This requires a separate confirmation for up to 17 paid sequential requests. Sheets are 1536×1024, six cells each, and use the saved canonical draft as the reference. Review all actions before applying the pack.
 
 This chat's image-generation tool does not expose its exact underlying model ID. GPT Image 2.6 Sunburst was selected by the user as the API model to try. Neither an exact model match nor identical results are promised. Using the approved desktop character as a reference helps preserve the existing design but does not guarantee likeness or motion consistency.
 

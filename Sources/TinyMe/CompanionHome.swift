@@ -110,6 +110,17 @@ struct CompanionSettingsView: View {
                     toggle("Gentler movement", detail: "Use still poses and stop wandering. Also respects Mac Reduce Motion.", binding: $model.reduceMotion)
                 }
                 section("Little words & sounds", symbol: "bubble.left.and.text.bubble.right") {
+                    toggle("Tiny sound effects", detail: "Original soft chirps for pickup, landing and tiny tears. Respects quiet time and Quiet focus.", binding: $model.preferences.interactionSounds)
+                    toggle("Playful landings", detail: "Lift at least a little to fall back to the same resting height. Higher drops bring a brief teary pout.", binding: $model.preferences.dropReactions)
+                    row("Try a little reaction", detail: "Preview the expressions without moving your companion.") {
+                        HStack {
+                            Button("Soft landing") { model.finishLanding(high: false) }
+                            Button("Tiny tears") { model.finishLanding(high: true) }
+                        }.disabled(model.currentReminder != nil || model.isDragging || model.isFalling || !model.preferences.dropReactions)
+                    }
+                    row("Hear a tiny chirp", detail: "Uses Inside voice volume and your quiet settings.") {
+                        Button("Try chirp") { model.interactionSound?(.pickup) }
+                    }
                     toggle("Idle chatter", detail: "Friendly greeting and picked-up bubbles. Reminder text always stays on.", binding: $model.preferences.idleBubbles)
                     row("A little hello", detail: "Your greeting bubble. Leave blank for quiet.") {
                         TextField("Hey 👋", text: $model.preferences.greeting).textFieldStyle(.roundedBorder).frame(width: 200).accessibilityLabel("Greeting bubble")
@@ -118,8 +129,8 @@ struct CompanionSettingsView: View {
                         TextField("Whee! ✨", text: $model.preferences.pickup).textFieldStyle(.roundedBorder).frame(width: 200).accessibilityLabel("Picked-up bubble")
                     }
                     toggle("Say hello out loud", detail: "An occasional greeting, with at least 90 seconds between sounds.", binding: $model.greetingSound)
-                    row("Inside voice", detail: "Greeting volume.") {
-                        slider($model.preferences.volume, range: 0...1, step: 0.05, text: "\(Int(model.preferences.volume * 100))%", label: "Greeting volume")
+                    row("Inside voice", detail: "Greeting and tiny sound effects volume.") {
+                        slider($model.preferences.volume, range: 0...1, step: 0.05, text: "\(Int(model.preferences.volume * 100))%", label: "Sound volume")
                     }
                     row("Greeting sound", detail: model.preferences.customSoundPath == nil ? "A soft hey using the Mac’s voice." : "Your personal sound is selected.") {
                         HStack {

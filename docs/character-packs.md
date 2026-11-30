@@ -17,7 +17,7 @@ A character pack is a local folder with `character.json` and transparent PNG ima
 }
 ```
 
-This abbreviated example loads three action types. A complete personalized pack provides all 16: `idle`, `wave`, `water`, `meal`, `stretch`, `exercise`, `read`, `work`, `sleep`, `celebrate`, `happy`, `curious`, `dragged`, `landing`, `walk-right`, `walk-left`. The `focus` activity maps to `work`. Unprovided activity types use `idle`.
+This abbreviated example loads three action types. A complete personalized pack provides all 17: `idle`, `wave`, `water`, `meal`, `stretch`, `exercise`, `read`, `work`, `sleep`, `celebrate`, `happy`, `curious`, `dragged`, `landing`, `teary`, `walk-right`, `walk-left`. The `focus` activity maps to `work`. Unprovided activity types use `idle`.
 
 A frame address is either a plain PNG filename or `filename.png#column,row,columns,rows`. Coordinates start at the top-left, with zero-based column/row indices. A 1536×1024 sheet divided into three columns and two rows yields six 512×512 frames. The renderer extracts tiles in memory; source artwork stays intact.
 

@@ -23,6 +23,8 @@ public struct CompanionPreferences: Codable, Equatable {
     public var idleBubbles = true
     public var greeting = "Hey 👋"
     public var pickup = "Whee! ✨"
+    public var interactionSounds = true
+    public var dropReactions = true
     public var greetingSound = false
     public var volume = 0.35
     public var customSoundPath: String?
@@ -56,7 +58,7 @@ public struct CompanionPreferences: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case nickname, characterScale, opacity, wandering, walkLength, playfulMoments, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
-        case greetingSound, volume, customSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
+        case interactionSounds, dropReactions, greetingSound, volume, customSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
         case keepAbove, allDesktops, showName, accent
     }
     public init(from decoder: Decoder) throws {
@@ -73,6 +75,8 @@ public struct CompanionPreferences: Codable, Equatable {
         idleBubbles = try c.decodeIfPresent(Bool.self, forKey: .idleBubbles) ?? idleBubbles
         greeting = try c.decodeIfPresent(String.self, forKey: .greeting) ?? greeting
         pickup = try c.decodeIfPresent(String.self, forKey: .pickup) ?? pickup
+        interactionSounds = try c.decodeIfPresent(Bool.self, forKey: .interactionSounds) ?? interactionSounds
+        dropReactions = try c.decodeIfPresent(Bool.self, forKey: .dropReactions) ?? dropReactions
         greetingSound = try c.decodeIfPresent(Bool.self, forKey: .greetingSound) ?? greetingSound
         volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? volume
         customSoundPath = try c.decodeIfPresent(String.self, forKey: .customSoundPath)

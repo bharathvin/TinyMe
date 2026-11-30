@@ -74,13 +74,13 @@ struct CharacterStudio: View {
             Button("Remove photo", role: .destructive) { library.removeReference() }
         }
         .confirmationDialog("Create with OpenAI?", isPresented: $showCloudConfirmation, titleVisibility: .visible) {
-            Button(cloudAnimations ? "Generate 16 sheets (paid)" : "Generate 1 image (paid)") {
+            Button(cloudAnimations ? "Generate \(CharacterAction.allCases.count) sheets (paid)" : "Generate 1 image (paid)") {
                 if cloudAnimations { generator.animate() } else { startPortrait() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(cloudAnimations
-                 ? "TinyMe will send the approved draft character and its saved style instructions to OpenAI (\(generator.openAIModel.rawValue)) in up to 16 sequential paid image requests. No automatic retries. Stopping prevents later requests, but an image already being processed may still be billed."
+                 ? "TinyMe will send the approved draft character and its saved style instructions to OpenAI (\(generator.openAIModel.rawValue)) in up to \(CharacterAction.allCases.count) sequential paid image requests. No automatic retries. Stopping prevents later requests, but an image already being processed may still be billed."
                  : "TinyMe will send \(recipe.subject == .person ? (useDesktopReference && library.hasArtwork ? "your current desktop character" : "your selected reference photo") : "your character description") and the selected style instructions to OpenAI (\(generator.openAIModel.rawValue)) for one paid image. API billing is separate from ChatGPT. Stopping may not prevent billing for a request already sent.")
         }
     }
@@ -338,18 +338,18 @@ struct CharacterStudio: View {
             if creationPreview, generator.draft != nil {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(generator.packURL == nil ? "Does it feel like you?" : "Give every gesture a little look.").font(.system(size: 15, weight: .bold, design: .rounded))
-                    Text(generator.packURL == nil ? "Check the face, hair, outfit and edges. Try another variation if something feels off." : "Check all 16 poses. Watch for changing faces, missing limbs or uneven frames before applying.")
+                    Text(generator.packURL == nil ? "Check the face, hair, outfit and edges. Try another variation if something feels off." : "Check all \(CharacterAction.allCases.count) poses. Watch for changing faces, missing limbs or uneven frames before applying.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Button(applied ? "Using on my desktop ✓" : (generator.packURL == nil ? "Use this character" : "Use this animation pack")) { applyCreation() }.buttonStyle(.borderedProminent).disabled(generator.busy || applied)
                     if generator.packURL == nil {
-                        Button("Create 16 matching animations") { requestAnimations() }.buttonStyle(.bordered).disabled(generator.busy || !generator.canGenerate || generator.checkingAccess)
+                        Button("Create \(CharacterAction.allCases.count) matching animations") { requestAnimations() }.buttonStyle(.bordered).disabled(generator.busy || !generator.canGenerate || generator.checkingAccess)
                         Text("Walking, working, water, bedtime and more. This takes longer than a portrait.").font(.system(size: 10)).foregroundStyle(.secondary)
                     }
                 }
             } else {
                 Text("From a tiny wave to a cozy bedtime.").font(.system(size: 15, weight: .bold, design: .rounded))
                 Text("Create a character first, then bring it to life with matching gestures for your daily reminders.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if recipe.subject == .person && library.hasArtwork { Text("\(16 - library.missingActions.count) of 16 actions ready").font(.system(size: 11, weight: .medium)).foregroundStyle(accent) }
+                if recipe.subject == .person && library.hasArtwork { Text("\(CharacterAction.allCases.count - library.missingActions.count) of \(CharacterAction.allCases.count) actions ready").font(.system(size: 11, weight: .medium)).foregroundStyle(accent) }
                 if recipe.subject != .person {
                     Text("Built-in idle loop + reminder props").font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
                     Button("Use this pixel \(recipe.subject == .cat ? "cat" : "dog") now") {
