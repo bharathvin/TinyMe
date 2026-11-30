@@ -37,7 +37,9 @@ Validation: repeated clicks, Escape dismissal, the Settings shortcut, reminder r
 
 ## Gentle roaming and little surprises
 
-**Wander gently** takes short horizontal strolls, usually 55–115 points, with 50–100 seconds between stroll starts. The first opportunity is after about 24 seconds of eligible idle time. The roaming patch stays within 200 points of where you place the character and within the current display. Actual dragging and position reset establish a new patch. Strolling pace remains configurable.
+**Wander gently** defaults to **Long walks**: horizontal trips of 320–620 points across the current display, followed by 45–85 seconds of rest. Routes shorten when screen space is limited and turn toward available space at an edge. People, cats and dogs share the same movement rules. Built-in pixel pets have dedicated six-frame walking cycles. The first opportunity is after about 24 seconds of eligible idle time. **Little strolls** optionally keeps trips to 55–115 points within 200 points of where you place the character, with 50–100 seconds between starts. Dragging and position reset establish a new nearby patch. Walking speed remains configurable.
+
+Use **Settings → Little habits → Show a walk**, or **Take a walk now** in the character menu, for an immediate demonstration. This explicit preview can run while Settings is open or the pointer is nearby; clicking/dragging, reminders, focus work, quiet time and Reduced Motion still stop it.
 
 **Little surprises** is a separate switch, on by default. About every 2–3.5 minutes of eligible idle behavior, the character briefly uses an available curious, delighted, stretching or waving pose. Consecutive moments avoid repeating the same pose when alternatives exist. Only existing animation assets are used: no new image generation or paid API calls. Single-image characters without action frames stay still; built-in pixel pets use their available curious/happy motions.
 
@@ -45,4 +47,4 @@ A nearby pointer pauses autonomous behavior and gives at least 20 seconds of bre
 
 Playful moments are silent. Strolls no longer create a chat bubble every time. If greeting audio was explicitly enabled, an idle greeting can occur after a stroll no more often than once every six minutes; focus/quiet muting still applies. Reminder and manual-preview audio keep their existing behavior.
 
-Behavior timing and nearby movement bounds have deterministic tests. Hardware sleep/lock, physical multi-display transitions and the longer-term subjective distraction level still need manual evaluation.
+Validation: 38 tests pass, including full-display/nearby bounds, edge-aware destinations and walk-length preference migration. The release app was built, signed and launched; Show a walk was exercised with the existing personal pack and the walking pose was observed. The saved origin moved from x=620 to x=1058 while y stayed at 105. All nine bundled style/pet assets pass structural alpha/grid checks; the new cat/dog walking sheets were also visually reviewed. Hardware sleep/lock, physical multi-display transitions and the longer-term subjective distraction level still need manual evaluation.

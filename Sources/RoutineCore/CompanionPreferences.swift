@@ -5,11 +5,18 @@ public enum AccentTheme: String, Codable, CaseIterable, Identifiable {
     public var id: String { rawValue }
 }
 
+public enum WalkLength: String, Codable, CaseIterable, Identifiable {
+    case short, long
+    public var id: String { rawValue }
+    public var title: String { self == .long ? "Long walks" : "Little strolls" }
+}
+
 public struct CompanionPreferences: Codable, Equatable {
     public var nickname = "TinyMe"
     public var characterScale = 1.0
     public var opacity = 1.0
     public var wandering = true
+    public var walkLength: WalkLength = .long
     public var playfulMoments = true
     public var walkSpeed = 30.0
     public var reduceMotion = false
@@ -48,7 +55,7 @@ public struct CompanionPreferences: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case nickname, characterScale, opacity, wandering, playfulMoments, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
+        case nickname, characterScale, opacity, wandering, walkLength, playfulMoments, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
         case greetingSound, volume, customSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
         case keepAbove, allDesktops, showName, accent
     }
@@ -59,6 +66,7 @@ public struct CompanionPreferences: Codable, Equatable {
         characterScale = try c.decodeIfPresent(Double.self, forKey: .characterScale) ?? characterScale
         opacity = try c.decodeIfPresent(Double.self, forKey: .opacity) ?? opacity
         wandering = try c.decodeIfPresent(Bool.self, forKey: .wandering) ?? wandering
+        walkLength = WalkLength(rawValue: try c.decodeIfPresent(String.self, forKey: .walkLength) ?? "") ?? .long
         playfulMoments = try c.decodeIfPresent(Bool.self, forKey: .playfulMoments) ?? playfulMoments
         walkSpeed = try c.decodeIfPresent(Double.self, forKey: .walkSpeed) ?? walkSpeed
         reduceMotion = try c.decodeIfPresent(Bool.self, forKey: .reduceMotion) ?? reduceMotion

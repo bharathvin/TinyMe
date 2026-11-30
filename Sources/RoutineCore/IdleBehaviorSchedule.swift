@@ -35,11 +35,23 @@ public struct IdleBehaviorSchedule {
     }
 }
 
-/// Keep autonomous movement near the user's chosen spot, including at screen edges.
+/// Bound long walks to the display and optional short strolls to a nearby patch.
 public enum RoamingArea {
+    public static func bounds(anchor: Double, screen: ClosedRange<Double>, length: WalkLength) -> ClosedRange<Double> {
+        length == .long ? screen : bounds(anchor: anchor, screen: screen)
+    }
     public static func bounds(anchor: Double, screen: ClosedRange<Double>, radius: Double = 200) -> ClosedRange<Double> {
         let anchor = min(screen.upperBound, max(screen.lowerBound, anchor))
         let radius = max(0, radius)
         return max(screen.lowerBound, anchor - radius)...min(screen.upperBound, anchor + radius)
+    }
+    public static func target(from x: Double, bounds: ClosedRange<Double>, distance: Double, preferRight: Bool) -> Double {
+        let x = min(bounds.upperBound, max(bounds.lowerBound, x))
+        let distance = min(max(0, distance), (bounds.upperBound - bounds.lowerBound) * 0.9)
+        let left = x - bounds.lowerBound, right = bounds.upperBound - x
+        let preferredRoom = preferRight ? right : left
+        let oppositeRoom = preferRight ? left : right
+        let goRight = preferredRoom >= distance * 0.7 || preferredRoom >= oppositeRoom ? preferRight : !preferRight
+        return min(bounds.upperBound, max(bounds.lowerBound, x + (goRight ? distance : -distance)))
     }
 }

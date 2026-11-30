@@ -56,6 +56,7 @@ final class CompanionModel: ObservableObject {
     var openSettings: (() -> Void)?
     var chooseSound: (() -> Void)?
     var resetPlacement: (() -> Void)?
+    var previewWalk: (() -> Void)?
     var visibilityChanged: (() -> Void)?
     var preferencesChanged: (() -> Void)?
     @Published var homeSection: HomeSection = .reminders
@@ -387,6 +388,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !character.hasArtwork { return ["curious", "happy"] }
             return ["curious", "happy", "stretch", "wave"].filter { character.frames[$0] != nil }
         })
+        model.previewWalk = { [weak self] in
+            guard let self else { return }
+            self.model.dashboard = false
+            self.wanderer?.previewStroll()
+        }
         model.dragFinished = { [weak self] in
             guard let self else { return }
             self.clampPosition(); self.wanderer?.rest(for: 20, reanchor: true)

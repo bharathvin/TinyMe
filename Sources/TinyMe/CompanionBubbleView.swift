@@ -27,6 +27,8 @@ struct CompanionBubbleView: View {
                 Text("Hey, you ♡").font(.system(size: 13, weight: .semibold, design: .rounded))
                 Spacer()
                 Menu {
+                    Button("Take a walk now") { model.previewWalk?() }
+                        .disabled(model.currentReminder != nil || model.focusEnd != nil || model.reduceMotion || model.isQuiet)
                     Button("Water in 30 minutes") { model.scheduleWater(minutes: 30); model.dashboard = false }
                     Button("Wave hello") { model.dashboard = false; model.act("wave", text: "Hi, you. ♡") }
                     if model.hasFocus { Button("End focus session") { model.stopFocus(); model.dashboard = false } }

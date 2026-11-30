@@ -50,4 +50,20 @@ final class IdleBehaviorTests: XCTestCase {
         let restored = try JSONDecoder().decode(CompanionPreferences.self, from: JSONEncoder().encode(preferences))
         XCTAssertFalse(restored.playfulMoments)
     }
+    func testLongWalksUseTheDisplayWhileShortWalksStayNearHome() {
+        XCTAssertEqual(RoamingArea.bounds(anchor: 600, screen: 0...1100, length: .long), 0...1100)
+        XCTAssertEqual(RoamingArea.bounds(anchor: 600, screen: 0...1100, length: .short), 400...800)
+    }
+    func testLongTargetChoosesRoomInsteadOfTinyTripsAtEdges() {
+        XCTAssertEqual(RoamingArea.target(from: 1050, bounds: 0...1100, distance: 500, preferRight: true), 550)
+        XCTAssertEqual(RoamingArea.target(from: 30, bounds: 0...1100, distance: 500, preferRight: false), 530)
+        XCTAssertEqual(RoamingArea.target(from: -1000, bounds: -1280 ... -340, distance: 500, preferRight: true), -500)
+        XCTAssertEqual(RoamingArea.target(from: 0, bounds: 0...0, distance: 500, preferRight: true), 0)
+    }
+    func testLongWalkIsTheDefaultAndShortChoicePersists() throws {
+        var preferences = try JSONDecoder().decode(CompanionPreferences.self, from: Data("{}".utf8))
+        XCTAssertEqual(preferences.walkLength, .long)
+        preferences.walkLength = .short
+        XCTAssertEqual(try JSONDecoder().decode(CompanionPreferences.self, from: JSONEncoder().encode(preferences)).walkLength, .short)
+    }
 }

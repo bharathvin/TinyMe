@@ -52,6 +52,8 @@ final class DesktopWanderer {
     private let playfulActions: () -> [String]
     private var lastPlayful: String?
     private var sessionActive = true
+    private var previewActive = false
+    private var previewStarts: Date?
     init(model: CompanionModel, panel: NSPanel, canWalk: @escaping () -> Bool = { true },
          playfulActions: @escaping () -> [String] = { ["curious", "happy"] }) {
         self.model = model; self.panel = panel; anchorX = panel.frame.minX
@@ -68,8 +70,17 @@ final class DesktopWanderer {
     private var wakeObservers = Set<AnyCancellable>()
     func rest(for seconds: Double, reanchor: Bool = false) {
         plan = nil; model?.locomotionActivity = nil
+        previewActive = false; previewStarts = nil
         if reanchor, let panel { anchorX = panel.frame.minX }
         schedule.rest(at: Date(), for: seconds)
+    }
+    func previewStroll() {
+        guard let model, let panel, panel.isVisible, canWalk(), !model.reduceMotion, !model.isQuiet,
+              model.currentReminder == nil, model.focusEnd == nil,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        model.reactionActivity = nil
+        previewStarts = Date().addingTimeInterval(0.6)
+        schedule.rest(at: Date(), for: 90)
     }
     private func step() {
         guard let model, let panel else { return }
@@ -82,18 +93,27 @@ final class DesktopWanderer {
                                    width: width, height: 205 * model.preferences.characterScale)
         panel.ignoresMouseEvents = !model.isDragging && !model.pointerDown && !characterRect.contains(point)
         let nearby = characterRect.insetBy(dx: -65, dy: -45).contains(point)
-        guard sessionActive, model.canBePlayful, !nearby, panel.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        let previewAllowed = !model.pointerDown && !model.isDragging && !model.reduceMotion && !model.isQuiet && model.currentReminder == nil && model.focusEnd == nil
+        if let starts = previewStarts, now >= starts {
+            previewStarts = nil
+            if previewAllowed { previewActive = startStroll(model: model, panel: panel, now: now) }
+        }
+        let eligible = previewActive ? previewAllowed : (model.canBePlayful && !nearby)
+        guard sessionActive, eligible, panel.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             if plan != nil { plan = nil; model.locomotionActivity = nil }
+            previewActive = false
             schedule.rest(at: now, for: nearby ? 20 : 12)
             return
         }
         if let plan {
-            guard model.wandering && canWalk() else { rest(for: 20); return }
+            guard (model.wandering || previewActive) && canWalk() else { rest(for: 20); return }
             // Deliberately horizontal: bubbles and playful poses never change the desktop height.
             panel.setFrameOrigin(NSPoint(x: plan.position(at: now), y: panel.frame.minY))
             if plan.isFinished(at: now) {
                 self.plan = nil; model.locomotionActivity = nil
+                previewActive = false
                 schedule.finishedStroll(at: now)
+                if model.preferences.walkLength == .long { schedule.rest(at: now, for: Double.random(in: 45...85)) }
                 // Audio remains strictly opt-in and much less frequent than strolls.
                 if model.voiceAllowed && now >= nextGreeting {
                     nextGreeting = now.addingTimeInterval(360); model.sayHello()
@@ -111,17 +131,20 @@ final class DesktopWanderer {
             lastPlayful = action
             model.react(action, seconds: action == "stretch" ? 2.5 : 1.8)
         case .stroll:
-            guard let screen = panel.screen ?? NSScreen.main else { return }
-            let screenBounds = Double(screen.visibleFrame.minX)...Double(max(screen.visibleFrame.minX, screen.visibleFrame.maxX - panel.frame.width))
-            let bounds = RoamingArea.bounds(anchor: anchorX, screen: screenBounds)
-            let x = Double(panel.frame.minX)
-            // If a display or scale change leaves us beyond the roaming patch, start a new patch here.
-            if !bounds.contains(x) { anchorX = min(screenBounds.upperBound, max(screenBounds.lowerBound, x)); rest(for: 20); return }
-            var target = min(bounds.upperBound, max(bounds.lowerBound, x + (Bool.random() ? 1 : -1) * Double.random(in: 55...115)))
-            if abs(target - x) < 25 { target = min(bounds.upperBound, max(bounds.lowerBound, x + (x < (bounds.lowerBound + bounds.upperBound) / 2 ? 80 : -80))) }
-            guard abs(target - x) >= 20 else { return }
-            plan = WanderPlan(startX: x, targetX: target, bounds: bounds, started: now, speed: model.preferences.walkSpeed)
-            model.locomotionActivity = target > x ? "walk-right" : "walk-left"
+            _ = startStroll(model: model, panel: panel, now: now)
         }
+    }
+    @discardableResult private func startStroll(model: CompanionModel, panel: NSPanel, now: Date) -> Bool {
+        guard let screen = panel.screen ?? NSScreen.main else { return false }
+        let screenBounds = Double(screen.visibleFrame.minX)...Double(max(screen.visibleFrame.minX, screen.visibleFrame.maxX - panel.frame.width))
+        let bounds = RoamingArea.bounds(anchor: anchorX, screen: screenBounds, length: model.preferences.walkLength)
+        let x = Double(panel.frame.minX)
+        if !bounds.contains(x) { anchorX = min(screenBounds.upperBound, max(screenBounds.lowerBound, x)); rest(for: 20); return false }
+        let distance = model.preferences.walkLength == .long ? Double.random(in: 320...620) : Double.random(in: 55...115)
+        let target = RoamingArea.target(from: x, bounds: bounds, distance: distance, preferRight: Bool.random())
+        guard abs(target - x) >= 20 else { return false }
+        plan = WanderPlan(startX: x, targetX: target, bounds: bounds, started: now, speed: model.preferences.walkSpeed)
+        model.locomotionActivity = target > x ? "walk-right" : "walk-left"
+        return true
     }
 }
