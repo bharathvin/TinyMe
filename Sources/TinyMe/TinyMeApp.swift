@@ -81,7 +81,8 @@ final class CompanionModel: ObservableObject {
     var isQuiet: Bool { (quietUntil?.timeIntervalSinceNow ?? 0) > 0 || preferences.isQuiet(at: Date()) }
     var voiceAllowed: Bool { greetingSound && !isQuiet && !(preferences.muteDuringFocus && focusEnd != nil) }
     var displayActivity: String { reactionActivity ?? locomotionActivity ?? activity }
-    var canWander: Bool { wandering && !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && reactionActivity == nil && currentReminder == nil && activity == "idle" }
+    var canBePlayful: Bool { !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && reactionActivity == nil && currentReminder == nil && focusEnd == nil && activity == "idle" }
+    var canWander: Bool { wandering && canBePlayful }
     var visibleMessage: String? {
         if let reminder = currentReminder { return reminder.title }
         if isDragging { return preferences.idleBubbles && !preferences.pickup.isEmpty ? preferences.pickup : nil }
@@ -378,13 +379,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         clampPosition()
         panel.orderFrontRegardless()
         updateBubblePosition()
-        wanderer = DesktopWanderer(model: model, panel: panel) { [weak character] in
+        wanderer = DesktopWanderer(model: model, panel: panel, canWalk: { [weak character] in
             guard let character else { return false }
             return !character.hasArtwork || (character.frames["walk-right"] != nil && character.frames["walk-left"] != nil)
-        }
+        }, playfulActions: { [weak character] in
+            guard let character else { return [] }
+            if !character.hasArtwork { return ["curious", "happy"] }
+            return ["curious", "happy", "stretch", "wave"].filter { character.frames[$0] != nil }
+        })
         model.dragFinished = { [weak self] in
             guard let self else { return }
-            self.clampPosition(); self.wanderer?.rest(for: 12)
+            self.clampPosition(); self.wanderer?.rest(for: 20, reanchor: true)
             UserDefaults.standard.set(NSStringFromPoint(self.panel.frame.origin), forKey: "position")
         }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -425,7 +430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func openDashboard() { model.dashboard = true; show() }
     @objc func hide() { model.companionVisible = false; bubblePanel.orderOut(nil); panel.orderOut(nil) }
     @objc func quit() { NSApp.terminate(nil) }
-    @objc func screenChanged() { wanderer?.rest(for: 5); clampPosition(); updateBubblePosition() }
+    @objc func screenChanged() { clampPosition(); wanderer?.rest(for: 30, reanchor: true); updateBubblePosition() }
     @objc func showRoutine() { showHome(.reminders) }
     @objc func showSettings() { showHome(.settings) }
     private func showHome(_ section: HomeSection) {
@@ -497,9 +502,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func resetPosition() {
         guard let screen = panel.screen ?? NSScreen.main else { return }
-        wanderer?.rest(for: 15)
         panel.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - panel.frame.width - 20, y: screen.visibleFrame.minY + 12))
         clampPosition()
+        wanderer?.rest(for: 20, reanchor: true)
         UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "position")
     }
     func windowWillClose(_ notification: Notification) {

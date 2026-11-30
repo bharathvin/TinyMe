@@ -34,3 +34,15 @@ A character click shows a happy reaction and a compact menu with Reminders, Stud
 The character and popup use separate windows. A bubble appears above the character when there is room, below near the top edge, or beside it if vertical space is tight. Opening, closing or resizing a bubble cannot change the character window's origin. Wandering pauses immediately on mouse-down; actual dragging starts after six points of pointer movement measured in screen coordinates.
 
 Validation: repeated clicks, Escape dismissal, the Settings shortcut, reminder rendering and dismissal of the temporary water test were exercised in the running app. The character's saved vertical position remained unchanged. Placement tests cover top/bottom/side fallbacks, horizontal edges and secondary displays with negative coordinates. Physical monitor reconnection and dragging between screens still need manual verification.
+
+## Gentle roaming and little surprises
+
+**Wander gently** takes short horizontal strolls, usually 55–115 points, with 50–100 seconds between stroll starts. The first opportunity is after about 24 seconds of eligible idle time. The roaming patch stays within 200 points of where you place the character and within the current display. Actual dragging and position reset establish a new patch. Strolling pace remains configurable.
+
+**Little surprises** is a separate switch, on by default. About every 2–3.5 minutes of eligible idle behavior, the character briefly uses an available curious, delighted, stretching or waving pose. Consecutive moments avoid repeating the same pose when alternatives exist. Only existing animation assets are used: no new image generation or paid API calls. Single-image characters without action frames stay still; built-in pixel pets use their available curious/happy motions.
+
+A nearby pointer pauses autonomous behavior and gives at least 20 seconds of breathing room after the pointer leaves. Opening controls, interacting with the character, active focus, pending reminders, quiet hours, temporary quiet mode, Reduced Motion and hidden/locked sessions suppress autonomous behavior. Active focus blocks it even if another temporary pose is playing; a paused focus timer permits idle behavior. Wake and unlock have a 30-second cooldown, with no replay of missed actions. There is at least an 18-second quiet gap after walking and a 22-second gap after a playful moment.
+
+Playful moments are silent. Strolls no longer create a chat bubble every time. If greeting audio was explicitly enabled, an idle greeting can occur after a stroll no more often than once every six minutes; focus/quiet muting still applies. Reminder and manual-preview audio keep their existing behavior.
+
+Behavior timing and nearby movement bounds have deterministic tests. Hardware sleep/lock, physical multi-display transitions and the longer-term subjective distraction level still need manual evaluation.

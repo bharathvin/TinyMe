@@ -45,52 +45,83 @@ final class DesktopWanderer {
     private weak var panel: NSPanel?
     private var timer: AnyCancellable?
     private var plan: WanderPlan?
-    private var nextStroll = Date().addingTimeInterval(8)
+    private var schedule = IdleBehaviorSchedule(now: Date())
+    private var anchorX: Double
+    private var nextGreeting = Date().addingTimeInterval(360)
     private let canWalk: () -> Bool
-    init(model: CompanionModel, panel: NSPanel, canWalk: @escaping () -> Bool = { true }) {
-        self.model = model; self.panel = panel
-        self.canWalk = canWalk
+    private let playfulActions: () -> [String]
+    private var lastPlayful: String?
+    private var sessionActive = true
+    init(model: CompanionModel, panel: NSPanel, canWalk: @escaping () -> Bool = { true },
+         playfulActions: @escaping () -> [String] = { ["curious", "happy"] }) {
+        self.model = model; self.panel = panel; anchorX = panel.frame.minX
+        self.canWalk = canWalk; self.playfulActions = playfulActions
         timer = Timer.publish(every: 1.0 / 30, on: .main, in: .common).autoconnect()
             .sink { [weak self] _ in self?.step() }
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: RunLoop.main).sink { [weak self] _ in self?.rest(for: 30) }.store(in: &wakeObservers)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidBecomeActiveNotification)
+            .receive(on: RunLoop.main).sink { [weak self] _ in self?.sessionActive = true; self?.rest(for: 30) }.store(in: &wakeObservers)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)
+            .receive(on: RunLoop.main).sink { [weak self] _ in self?.sessionActive = false; self?.rest(for: 30) }.store(in: &wakeObservers)
     }
-    func rest(for seconds: Double) {
+    private var wakeObservers = Set<AnyCancellable>()
+    func rest(for seconds: Double, reanchor: Bool = false) {
         plan = nil; model?.locomotionActivity = nil
-        nextStroll = Date().addingTimeInterval(seconds)
+        if reanchor, let panel { anchorX = panel.frame.minX }
+        schedule.rest(at: Date(), for: seconds)
     }
     private func step() {
         guard let model, let panel else { return }
         let now = Date()
-        // Blank overlay margins should not eat clicks intended for the app underneath.
+        // Poll only the pointer location; no keyboard or app-content monitoring.
         let pointer = NSEvent.mouseLocation
         let point = NSPoint(x: pointer.x - panel.frame.minX, y: pointer.y - panel.frame.minY)
         let width = 210 * model.preferences.characterScale
         let characterRect = NSRect(x: (340 - width) / 2, y: model.characterBottom,
                                    width: width, height: 205 * model.preferences.characterScale)
         panel.ignoresMouseEvents = !model.isDragging && !model.pointerDown && !characterRect.contains(point)
-        guard model.canWander, canWalk(), panel.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            plan = nil
-            if model.locomotionActivity != nil { model.locomotionActivity = nil }
-            nextStroll = max(nextStroll, now.addingTimeInterval(3))
+        let nearby = characterRect.insetBy(dx: -65, dy: -45).contains(point)
+        guard sessionActive, model.canBePlayful, !nearby, panel.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            if plan != nil { plan = nil; model.locomotionActivity = nil }
+            schedule.rest(at: now, for: nearby ? 20 : 12)
             return
         }
         if let plan {
+            guard model.wandering && canWalk() else { rest(for: 20); return }
+            // Deliberately horizontal: bubbles and playful poses never change the desktop height.
             panel.setFrameOrigin(NSPoint(x: plan.position(at: now), y: panel.frame.minY))
             if plan.isFinished(at: now) {
                 self.plan = nil; model.locomotionActivity = nil
-                nextStroll = now.addingTimeInterval(Double.random(in: 9...18))
-                if Bool.random() { model.react("curious", seconds: 3) }
+                schedule.finishedStroll(at: now)
+                // Audio remains strictly opt-in and much less frequent than strolls.
+                if model.voiceAllowed && now >= nextGreeting {
+                    nextGreeting = now.addingTimeInterval(360); model.sayHello()
+                }
             }
             return
         }
-        guard now >= nextStroll, let screen = panel.screen ?? NSScreen.main else { return }
-        let left = screen.visibleFrame.minX
-        let right = max(left, screen.visibleFrame.maxX - panel.frame.width)
-        let x = panel.frame.minX
-        var target = min(right, max(left, x + (Bool.random() ? 1 : -1) * Double.random(in: 75...155)))
-        if abs(target - x) < 30 { target = min(right, max(left, x + (x < (left + right) / 2 ? 110 : -110))) }
-        guard abs(target - x) >= 20 else { rest(for: 15); return }
-        plan = WanderPlan(startX: x, targetX: target, bounds: left...right, started: now, speed: model.preferences.walkSpeed)
-        model.locomotionActivity = target > x ? "walk-right" : "walk-left"
-        model.sayHello()
+        let actions = model.preferences.playfulMoments ? playfulActions() : []
+        guard let event = schedule.next(at: now, strolling: model.wandering && canWalk(), playful: !actions.isEmpty,
+                                        strollDelay: Double.random(in: 50...100), playfulDelay: Double.random(in: 120...210)) else { return }
+        switch event {
+        case .playful:
+            let fresh = actions.filter { $0 != lastPlayful }
+            guard let action = (fresh.isEmpty ? actions : fresh).randomElement() else { return }
+            lastPlayful = action
+            model.react(action, seconds: action == "stretch" ? 2.5 : 1.8)
+        case .stroll:
+            guard let screen = panel.screen ?? NSScreen.main else { return }
+            let screenBounds = Double(screen.visibleFrame.minX)...Double(max(screen.visibleFrame.minX, screen.visibleFrame.maxX - panel.frame.width))
+            let bounds = RoamingArea.bounds(anchor: anchorX, screen: screenBounds)
+            let x = Double(panel.frame.minX)
+            // If a display or scale change leaves us beyond the roaming patch, start a new patch here.
+            if !bounds.contains(x) { anchorX = min(screenBounds.upperBound, max(screenBounds.lowerBound, x)); rest(for: 20); return }
+            var target = min(bounds.upperBound, max(bounds.lowerBound, x + (Bool.random() ? 1 : -1) * Double.random(in: 55...115)))
+            if abs(target - x) < 25 { target = min(bounds.upperBound, max(bounds.lowerBound, x + (x < (bounds.lowerBound + bounds.upperBound) / 2 ? 80 : -80))) }
+            guard abs(target - x) >= 20 else { return }
+            plan = WanderPlan(startX: x, targetX: target, bounds: bounds, started: now, speed: model.preferences.walkSpeed)
+            model.locomotionActivity = target > x ? "walk-right" : "walk-left"
+        }
     }
 }

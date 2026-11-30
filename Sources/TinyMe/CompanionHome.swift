@@ -93,7 +93,8 @@ struct CompanionSettingsView: View {
                     }
                 }
                 section("Little habits", symbol: "figure.walk") {
-                    toggle("Wander gently", detail: "Short strolls at the height where you place TinyMe.", binding: $model.wandering)
+                    toggle("Wander gently", detail: "Short strolls about once a minute, near where you place TinyMe. Stops near your pointer.", binding: $model.wandering)
+                    toggle("Little surprises", detail: "An occasional curious glance, tiny stretch or happy wiggle. Silent, with plenty of quiet time.", binding: $model.preferences.playfulMoments)
                     row("Strolling pace", detail: "From unhurried to a little more playful.") {
                         slider($model.preferences.walkSpeed, range: 15...55, step: 5, text: "\(Int(model.preferences.walkSpeed))", label: "Walking speed")
                     }

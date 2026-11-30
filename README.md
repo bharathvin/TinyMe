@@ -12,7 +12,7 @@ A little you, living on your desktop. A native macOS companion built with SwiftU
 - Daily routine editor: add/edit/delete reminder titles, times, animation types, and repeat weekdays.
 - Enable or pause individual reminders; disabled starter ideas are included.
 - A reminder queue with Done, Dismiss, and Snooze 10 minutes. Unhandled and snoozed reminders survive relaunch.
-- Gentle wandering with walking cycles; click for delight, pick up for surprise, and set down for a soft landing. Wandering pauses for reminders, controls, focus work, quiet time and Reduced Motion.
+- Gentle nearby wandering with walking cycles and long rests, pointer avoidance, and occasional silent curious glances, stretches, waves or happy wiggles from the available character pack. Click for delight, pick up for surprise, and set down for a soft landing. Wandering pauses for reminders, controls, focus work, quiet time and Reduced Motion.
 - Reminder speech bubbles with a tail, clear text, Done, Dismiss and configurable snooze. Optional greeting audio uses a system voice or an imported short sound.
 - A two-section home window: Reminders and Settings, with locally saved appearance, movement, phrase, audio, quiet-hour and desktop preferences.
 - Built-in cat/dog selection and quiet animations; respects the system Reduce Motion setting.
@@ -64,7 +64,7 @@ Personal schedules live in macOS UserDefaults, not in this repository. Optional 
 
 ## Automated checks
 
-Run `swift test`. Twenty-nine tests cover repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, invalid frame paths/grids, bounded wandering, settings migration, quiet hours across midnight, subject/style propagation to all actions, person accessories, animal prompts, recipe persistence, mocked OpenAI requests, reference edits, API errors, cancellation, no automatic paid retries, and popup placement at screen edges and across negative monitor coordinates.
+Run `swift test`. Thirty-five tests cover repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, invalid frame paths/grids, bounded wandering, settings migration, quiet hours across midnight, subject/style propagation to all actions, person accessories, animal prompts, recipe persistence, mocked OpenAI requests, reference edits, API errors, cancellation, no automatic paid retries, popup placement at screen edges and across negative monitor coordinates, gentle idle cadence, interaction/wake cooldowns, disabled behaviors, bounded roaming patches and preference migration.
 
 ## Next milestones
 
