@@ -3,34 +3,46 @@ import XCTest
 
 final class DropPlanTests: XCTestCase {
     let now = Date(timeIntervalSince1970: 1000)
-    func testHighLiftFallsToPreviousShelfWithoutOvershooting() {
-        let plan = DropPlan(releaseY: 410, restingY: 100, peakY: 430, started: now)
+    func testHighLiftFallsToFloorWithoutOvershooting() {
+        let plan = DropPlan(releaseY: 410, groundY: 100, peakY: 430, started: now)
         XCTAssertTrue(plan.isHigh)
         XCTAssertEqual(plan.position(at: now), 410)
         XCTAssertEqual(plan.position(at: now.addingTimeInterval(plan.duration / 2)), 332.5, accuracy: 0.001)
         XCTAssertEqual(plan.position(at: now.addingTimeInterval(10)), 100)
-        XCTAssertTrue(plan.isFinished(at: now.addingTimeInterval(1)))
+        XCTAssertTrue(plan.isFinished(at: now.addingTimeInterval(1.1)))
     }
-    func testOrdinaryRepositioningDoesNotMoveOnRelease() {
-        for y in [50.0, 100, 155] {
-            let plan = DropPlan(releaseY: y, restingY: 100, peakY: max(100, y), started: now)
-            XCTAssertEqual(plan.duration, 0)
-            XCTAssertEqual(plan.position(at: now), y)
+    func testEvenShortLiftsReturnToFloor() {
+        for y in [101.0, 125, 155] {
+            let plan = DropPlan(releaseY: y, groundY: 100, peakY: y, started: now)
+            XCTAssertGreaterThan(plan.duration, 0)
+            XCTAssertEqual(plan.targetY, 100)
             XCTAssertFalse(plan.isHigh)
         }
     }
+    func testFloorAndBelowFloorReleasesNeverFallUnderneath() {
+        for y in [50.0, 100] {
+            let plan = DropPlan(releaseY: y, groundY: 100, peakY: 100, started: now)
+            XCTAssertEqual(plan.position(at: now), 100)
+            XCTAssertEqual(plan.duration, 0)
+        }
+    }
     func testLiftAndLowerStillRecognizesTheHighDrop() {
-        let plan = DropPlan(releaseY: -400, restingY: -400, peakY: -100, started: now)
+        let plan = DropPlan(releaseY: -400, groundY: -400, peakY: -100, started: now)
         XCTAssertTrue(plan.isHigh)
         XCTAssertEqual(plan.targetY, -400)
         XCTAssertEqual(plan.duration, 0)
+    }
+    func testFloorUsesDisplayCoordinatesAndSpriteScale() {
+        XCTAssertEqual(DropPlan.groundY(visibleMinY: 80, scale: 1), 60)
+        XCTAssertEqual(DropPlan.groundY(visibleMinY: -900, scale: 1.4), -928)
     }
     func testNewSoundPreferencesMigrateAndPersist() throws {
         var preferences = try JSONDecoder().decode(CompanionPreferences.self, from: Data("{}".utf8))
         XCTAssertTrue(preferences.interactionSounds)
         XCTAssertTrue(preferences.dropReactions)
-        preferences.interactionSounds = false; preferences.dropReactions = false
+        XCTAssertTrue(preferences.petting)
+        preferences.interactionSounds = false; preferences.dropReactions = false; preferences.petting = false
         let restored = try JSONDecoder().decode(CompanionPreferences.self, from: JSONEncoder().encode(preferences))
-        XCTAssertFalse(restored.interactionSounds); XCTAssertFalse(restored.dropReactions)
+        XCTAssertFalse(restored.interactionSounds); XCTAssertFalse(restored.dropReactions); XCTAssertFalse(restored.petting)
     }
 }

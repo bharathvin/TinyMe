@@ -52,6 +52,7 @@ final class DesktopWanderer {
     private let playfulActions: () -> [String]
     private var lastPlayful: String?
     private var sessionActive = true
+    private var petting = PettingGesture()
     private var previewActive = false
     private var previewStarts: Date?
     init(model: CompanionModel, panel: NSPanel, canWalk: @escaping () -> Bool = { true },
@@ -92,6 +93,14 @@ final class DesktopWanderer {
         let characterRect = NSRect(x: (340 - width) / 2, y: model.characterBottom,
                                    width: width, height: 205 * model.preferences.characterScale)
         panel.ignoresMouseEvents = !model.isDragging && !model.pointerDown && !characterRect.contains(point)
+        let petArea = characterRect.insetBy(dx: width * 0.18, dy: 205 * model.preferences.characterScale * 0.12)
+        if petting.sample(x: pointer.x, y: pointer.y, at: now,
+                          eligible: model.preferences.petting && !model.pointerDown && !model.isDragging && !model.isFalling &&
+                            !model.dashboard && !model.controlsOpen && !model.isQuiet && model.currentReminder == nil &&
+                            model.focusEnd == nil && model.reactionActivity == nil && model.activity == "idle" &&
+                            petArea.contains(point) && sessionActive && panel.isVisible) {
+            model.petted()
+        }
         let nearby = characterRect.insetBy(dx: -65, dy: -45).contains(point)
         let previewAllowed = !model.pointerDown && !model.isDragging && !model.reduceMotion && !model.isQuiet && model.currentReminder == nil && model.focusEnd == nil
         if let starts = previewStarts, now >= starts {

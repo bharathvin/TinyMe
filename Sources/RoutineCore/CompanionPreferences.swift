@@ -18,6 +18,7 @@ public struct CompanionPreferences: Codable, Equatable {
     public var wandering = true
     public var walkLength: WalkLength = .long
     public var playfulMoments = true
+    public var petting = true
     public var walkSpeed = 30.0
     public var reduceMotion = false
     public var idleBubbles = true
@@ -57,7 +58,7 @@ public struct CompanionPreferences: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case nickname, characterScale, opacity, wandering, walkLength, playfulMoments, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
+        case nickname, characterScale, opacity, wandering, walkLength, playfulMoments, petting, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
         case interactionSounds, dropReactions, greetingSound, volume, customSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
         case keepAbove, allDesktops, showName, accent
     }
@@ -70,6 +71,7 @@ public struct CompanionPreferences: Codable, Equatable {
         wandering = try c.decodeIfPresent(Bool.self, forKey: .wandering) ?? wandering
         walkLength = WalkLength(rawValue: try c.decodeIfPresent(String.self, forKey: .walkLength) ?? "") ?? .long
         playfulMoments = try c.decodeIfPresent(Bool.self, forKey: .playfulMoments) ?? playfulMoments
+        petting = try c.decodeIfPresent(Bool.self, forKey: .petting) ?? petting
         walkSpeed = try c.decodeIfPresent(Double.self, forKey: .walkSpeed) ?? walkSpeed
         reduceMotion = try c.decodeIfPresent(Bool.self, forKey: .reduceMotion) ?? reduceMotion
         idleBubbles = try c.decodeIfPresent(Bool.self, forKey: .idleBubbles) ?? idleBubbles

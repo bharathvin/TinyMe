@@ -2,7 +2,7 @@ import AppKit
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Sources/TinyMe/StudioResources")
 var failures = 0
-for name in ["pixels", "paper", "plush", "toy", "clay", "default-cat", "default-dog", "default-cat-walk", "default-dog-walk"] {
+for name in ["pixels", "paper", "plush", "toy", "clay", "default-cat", "default-dog", "default-cat-walk", "default-dog-walk", "default-cat-dragged", "default-dog-dragged", "default-cat-happy", "default-dog-happy", "default-cat-teary", "default-dog-teary"] {
     guard let data = try? Data(contentsOf: root.appendingPathComponent("\(name).png")), let bitmap = NSBitmapImageRep(data: data), bitmap.hasAlpha else {
         print("FAIL \(name): missing PNG with alpha"); failures += 1; continue
     }

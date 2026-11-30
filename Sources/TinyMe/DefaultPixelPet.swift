@@ -3,8 +3,10 @@ import SwiftUI
 @MainActor private final class PixelPetFrames {
     static let shared = PixelPetFrames()
     private var frames: [String: [NSImage]] = [:]
-    func image(dog: Bool, time: Double, sleepy: Bool, walking: Bool) -> NSImage? {
-        let key = (dog ? "default-dog" : "default-cat") + (walking ? "-walk" : "")
+    func image(dog: Bool, time: Double, sleepy: Bool, activity: String) -> NSImage? {
+        let walking = activity.hasPrefix("walk-")
+        let actionSuffix = walking ? "-walk" : (["happy", "dragged", "teary"].contains(activity) ? "-" + activity : "")
+        let key = (dog ? "default-dog" : "default-cat") + actionSuffix
         if frames[key] == nil, let url = Bundle.module.url(forResource: key, withExtension: "png", subdirectory: "StudioResources"),
            let bitmap = NSBitmapImageRep(data: (try? Data(contentsOf: url)) ?? Data()), let sheet = bitmap.cgImage,
            sheet.width % 3 == 0, sheet.height % 2 == 0 {
@@ -16,7 +18,7 @@ import SwiftUI
         }
         guard let sequence = frames[key], sequence.count == 6 else { return nil }
         let phase = max(0, time).truncatingRemainder(dividingBy: 5)
-        let index = walking ? Int(max(0, time) * 7) % 6 : (sleepy ? 2 : (phase < 3.5 ? 0 : min(5, Int((phase - 3.5) * 4))))
+        let index = activity == "teary" ? min(5, Int(max(0, time) * 2.2)) : !actionSuffix.isEmpty ? Int(max(0, time) * (walking ? 7 : 4)) % 6 : (sleepy ? 2 : (phase < 3.5 ? 0 : min(5, Int((phase - 3.5) * 4))))
         return sequence[index]
     }
 }
@@ -25,12 +27,13 @@ import SwiftUI
     let time: Double
     let activity: String
     let dog: Bool
+    @State private var actionStarted = Date().timeIntervalSinceReferenceDate
     private var sleeping: Bool { activity == "sleep" }
     private var teary: Bool { activity == "teary" }
     private var cheerful: Bool { ["happy", "celebrate", "landing"].contains(activity) }
     var body: some View {
         ZStack {
-            if let image = PixelPetFrames.shared.image(dog: dog, time: time, sleepy: sleeping || teary, walking: activity.hasPrefix("walk-")) {
+            if let image = PixelPetFrames.shared.image(dog: dog, time: teary ? max(0, time - actionStarted) : time, sleepy: sleeping || teary, activity: activity) {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 280, height: 250)
                     .scaleEffect(x: activity == "walk-left" ? -1 : 1, y: 1)
                     .rotationEffect(.degrees(activity == "curious" ? sin(time * 2) * 5 : 0))
@@ -46,6 +49,7 @@ import SwiftUI
                 CozyPet(time: time, activity: activity, dog: dog)
             }
         }.frame(width: 210, height: 205)
+            .onChange(of: activity) { _ in actionStarted = Date().timeIntervalSinceReferenceDate }
     }
     private var prop: String? {
         switch activity {

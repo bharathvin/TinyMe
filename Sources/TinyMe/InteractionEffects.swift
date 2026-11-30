@@ -5,9 +5,10 @@ struct InteractionEffects: View {
     let activity: String
     let age: Double
     let still: Bool
+    let fallbackTears: Bool
     var body: some View {
         ZStack {
-            if activity == "teary" {
+            if activity == "teary" && fallbackTears {
                 ForEach(0..<4) { index in
                     let phase = (age * 1.6 + Double(index % 2) * 0.5).truncatingRemainder(dividingBy: 1)
                     Tear().fill(Color(red: 0.35, green: 0.75, blue: 1).opacity(still ? 0.85 : 1 - phase * 0.8))
@@ -16,10 +17,17 @@ struct InteractionEffects: View {
                 }
                 Text("♡").font(.system(size: 15, weight: .bold, design: .rounded))
                     .foregroundStyle(Color.pink.opacity(0.7)).offset(x: 52, y: -60)
+            } else if activity == "happy" {
+                ForEach(0..<3) { index in
+                    let phase = (age * 0.65 + Double(index) / 3).truncatingRemainder(dividingBy: 1)
+                    Image(systemName: "heart.fill").font(.system(size: 9 + Double(index % 2) * 3))
+                        .foregroundStyle(Color.pink.opacity(still ? 0.6 : (1 - phase) * 0.8))
+                        .offset(x: Double(index - 1) * 48, y: -35 - phase * 48)
+                }
             } else if activity == "dragged" {
                 ForEach(0..<2) { index in
-                    Image(systemName: "sparkle").font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.95, green: 0.69, blue: 0.36))
+                    Text(index == 0 ? "!" : "︕").font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color(red: 0.53, green: 0.67, blue: 0.87))
                         .opacity(still ? 0.8 : 0.5 + sin(age * 5 + Double(index) * 2) * 0.3)
                         .offset(x: index == 0 ? -65 : 64, y: index == 0 ? -38 : -8)
                 }

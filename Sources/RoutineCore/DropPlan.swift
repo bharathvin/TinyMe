@@ -1,18 +1,19 @@
 import Foundation
 
-/// A lifted companion returns to its previous shelf; ordinary repositioning stays put.
+/// Every release settles onto the display floor, including short lifts.
 public struct DropPlan {
     public let startY: Double
     public let targetY: Double
     public let started: Date
     public let duration: Double
     public let isHigh: Bool
-    public init(releaseY: Double, restingY: Double, peakY: Double, started: Date) {
-        startY = releaseY
-        targetY = releaseY - restingY >= 80 ? restingY : releaseY
+    public init(releaseY: Double, groundY: Double, peakY: Double, started: Date) {
+        targetY = groundY
+        startY = max(groundY, releaseY)
         self.started = started
-        duration = targetY == startY ? 0 : min(0.85, max(0.25, sqrt(2 * (startY - targetY) / 1600)))
-        isHigh = peakY - min(releaseY, restingY) >= 180
+        let height = startY - targetY
+        duration = height <= 0.5 ? 0 : min(1.1, max(0.12, sqrt(2 * height / 1800)))
+        isHigh = max(peakY, startY) - groundY >= 180
     }
     public func position(at date: Date) -> Double {
         guard duration > 0 else { return targetY }
@@ -20,4 +21,8 @@ public struct DropPlan {
         return startY + (targetY - startY) * t * t
     }
     public func isFinished(at date: Date) -> Bool { date.timeIntervalSince(started) >= duration }
+    /// Sprite tiles have transparent padding below the feet. Name tags live above the character.
+    public static func groundY(visibleMinY: Double, scale: Double) -> Double {
+        visibleMinY - 20 * min(1.4, max(0.65, scale))
+    }
 }

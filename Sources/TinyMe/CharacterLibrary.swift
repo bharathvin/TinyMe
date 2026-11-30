@@ -59,8 +59,10 @@ final class CharacterLibrary: ObservableObject {
         let fallback = key == "teary" && frames["dragged"] != nil ? "dragged" : "idle"
         let selected = frames[key] == nil ? fallback : key
         guard let sequence = frames[selected], !sequence.isEmpty else { return nil }
+        // The original personal pickup sheet ends in a smile; hold its startled section until release.
+        let count = selected == "dragged" && name == "My expressive TinyMe" ? min(3, sequence.count) : sequence.count
         let elapsedFrames = max(0, time) * (speeds[selected] ?? speed)
-        let index = still ? 0 : (oneShots.contains(selected) ? min(sequence.count - 1, Int(elapsedFrames)) : Int(elapsedFrames.truncatingRemainder(dividingBy: Double(sequence.count))))
+        let index = still ? 0 : (oneShots.contains(selected) ? min(count - 1, Int(elapsedFrames)) : Int(elapsedFrames.truncatingRemainder(dividingBy: Double(count))))
         return sequence[max(0, index)]
     }
 

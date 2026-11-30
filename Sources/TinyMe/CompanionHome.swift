@@ -103,6 +103,10 @@ struct CompanionSettingsView: View {
                         Button("Show a walk") { model.previewWalk?() }
                             .disabled(model.currentReminder != nil || model.focusEnd != nil || model.reduceMotion || model.isQuiet)
                     }
+                    toggle("Gentle pats", detail: "Rub the pointer back and forth over the character for a happy wiggle and tiny giggle. No clicking needed.", binding: $model.preferences.petting)
+                    row("A little affection", detail: "Try the happy reaction. Real pats need a few gentle strokes.") {
+                        Button("Try a pat") { model.petted(preview: true) }.disabled(model.currentReminder != nil || model.focusEnd != nil || model.isQuiet || !model.preferences.petting)
+                    }
                     toggle("Little surprises", detail: "An occasional curious glance, tiny stretch or happy wiggle. Silent, with plenty of quiet time.", binding: $model.preferences.playfulMoments)
                     row("Strolling pace", detail: "From unhurried to a little more playful.") {
                         slider($model.preferences.walkSpeed, range: 15...55, step: 5, text: "\(Int(model.preferences.walkSpeed))", label: "Walking speed")
@@ -110,8 +114,12 @@ struct CompanionSettingsView: View {
                     toggle("Gentler movement", detail: "Use still poses and stop wandering. Also respects Mac Reduce Motion.", binding: $model.reduceMotion)
                 }
                 section("Little words & sounds", symbol: "bubble.left.and.text.bubble.right") {
-                    toggle("Tiny sound effects", detail: "Original soft chirps for pickup, landing and tiny tears. Respects quiet time and Quiet focus.", binding: $model.preferences.interactionSounds)
-                    toggle("Playful landings", detail: "Lift at least a little to fall back to the same resting height. Higher drops bring a brief teary pout.", binding: $model.preferences.dropReactions)
+                    toggle("Tiny sound effects", detail: "Original soft chirps for pickup, landings, tiny tears and happy giggles. Respects quiet time and Quiet focus.", binding: $model.preferences.interactionSounds)
+                    toggle("Playful landings", detail: "Release to fall to the desktop floor. Higher drops bring a brief teary pout. Gentler movement settles immediately.", binding: $model.preferences.dropReactions)
+                    row("A little gravity", detail: "Watch a pickup and release back to the desktop floor.") {
+                        Button("Lift & release") { model.previewLift?() }
+                            .disabled(model.currentReminder != nil || model.focusEnd != nil || model.isDragging || model.isFalling || model.reduceMotion)
+                    }
                     row("Try a little reaction", detail: "Preview the expressions without moving your companion.") {
                         HStack {
                             Button("Soft landing") { model.finishLanding(high: false) }

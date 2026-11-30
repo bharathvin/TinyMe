@@ -57,6 +57,7 @@ final class CompanionModel: ObservableObject {
     var chooseSound: (() -> Void)?
     var resetPlacement: (() -> Void)?
     var previewWalk: (() -> Void)?
+    var previewLift: (() -> Void)?
     var visibilityChanged: (() -> Void)?
     var preferencesChanged: (() -> Void)?
     @Published var homeSection: HomeSection = .reminders
@@ -86,7 +87,7 @@ final class CompanionModel: ObservableObject {
     var greetingSound: Bool { get { preferences.greetingSound } set { preferences.greetingSound = newValue } }
     var isQuiet: Bool { (quietUntil?.timeIntervalSinceNow ?? 0) > 0 || preferences.isQuiet(at: Date()) }
     var voiceAllowed: Bool { greetingSound && !isQuiet && !(preferences.muteDuringFocus && focusEnd != nil) }
-    var displayActivity: String { reactionActivity ?? locomotionActivity ?? activity }
+    var displayActivity: String { isDragging || isFalling ? "dragged" : (reactionActivity ?? locomotionActivity ?? activity) }
     var canBePlayful: Bool { !pointerDown && !reduceMotion && !dashboard && !controlsOpen && !isQuiet && !isDragging && !isFalling && reactionActivity == nil && currentReminder == nil && focusEnd == nil && activity == "idle" }
     var canWander: Bool { wandering && canBePlayful }
     var visibleMessage: String? {
@@ -95,12 +96,13 @@ final class CompanionModel: ObservableObject {
         if isDragging { return preferences.idleBubbles && !preferences.pickup.isEmpty ? preferences.pickup : nil }
         return preferences.idleBubbles || activity != "idle" ? message : nil
     }
-    var characterBottom: Double { preferences.showName ? 30 : 0 }
+    var characterBottom: Double { 0 }
     var overlayHeight: Double {
-        characterBottom + 205 * preferences.characterScale + 16
+        (preferences.showName ? 30 : 0) + 205 * preferences.characterScale + 16
     }
     var bubbleHeight: Double {
         if dashboard { return 176 }
+        if currentReminder == nil && (isDragging || interactionText != nil) { return 94 }
         let text = visibleMessage ?? ""
         let font = NSFont.systemFont(ofSize: currentReminder == nil ? 13 : 15, weight: .semibold)
         let textHeight = ceil((text as NSString).boundingRect(with: NSSize(width: 245, height: 2000),
@@ -207,7 +209,8 @@ final class CompanionModel: ObservableObject {
         reactionEnds = Date().addingTimeInterval(seconds)
     }
     func beginDragging() {
-        dashboard = false; isDragging = true; isFalling = false; interactionText = nil
+        dashboard = false; isDragging = true; isFalling = false
+        interactionText = preferences.pickup == "Whee! ✨" ? "Whoa… feet off the floor! ✧" : nil
         reactionStarted = Date(); reactionActivity = "dragged"; reactionEnds = nil
         dragStarted?(); interactionSound?(.pickup)
     }
@@ -224,6 +227,12 @@ final class CompanionModel: ObservableObject {
         react(high ? "teary" : "landing", seconds: high ? 3.2 : 1.2)
         interactionText = high ? "Oof… tiny tears. I’m okay! ♡" : "Soft landing. Ta-da! ✨"
         interactionSound?(high ? .teary : .landing)
+    }
+    func petted(preview: Bool = false) {
+        guard preferences.petting, currentReminder == nil, focusEnd == nil, !isDragging, !isFalling, !isQuiet, !dashboard else { return }
+        react("happy", seconds: preview ? 5 : 2.8)
+        interactionText = ["That tickles! ♡", "Tiny pats, big happiness. ♡", "Hehe… one more pat?"].randomElement()
+        interactionSound?(.giggle)
     }
     func sayHello() {
         guard currentReminder == nil, Date().timeIntervalSince(lastHello) > 90 else { return }
@@ -334,8 +343,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let character = CharacterLibrary()
     let voice = GreetingVoice()
     let interactionAudio = InteractionSounds()
-    private var dragRestingY = 0.0
     private var dragPeakY = 0.0
+    private var dragSession = UUID()
     private var dropPlan: DropPlan?
     private var dropTimer: AnyCancellable?
     var wanderer: DesktopWanderer?
@@ -375,6 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.hasShadow = false
         panel.level = .floating
         panel.hidesOnDeactivate = false
+        panel.acceptsMouseMovedEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
         panel.contentView = NSHostingView(rootView: CompanionView(model: model, library: character))
@@ -407,7 +417,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } else if let screen = NSScreen.main {
             panel.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - 370, y: screen.visibleFrame.minY + 12))
         }
-        clampPosition()
+        clampPosition(); settleOnGround()
         panel.orderFrontRegardless()
         updateBubblePosition()
         wanderer = DesktopWanderer(model: model, panel: panel, canWalk: { [weak character] in
@@ -425,11 +435,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         model.dragStarted = { [weak self] in
             guard let self else { return }
+            self.dragSession = UUID()
             self.dropTimer = nil; self.dropPlan = nil
-            self.dragRestingY = self.panel.frame.minY; self.dragPeakY = self.dragRestingY
+            self.dragPeakY = self.panel.frame.minY
             self.wanderer?.rest(for: 20)
         }
         model.dragFinished = { [weak self] in self?.beginDrop() }
+        model.previewLift = { [weak self] in
+            guard let self, self.model.companionVisible, self.model.currentReminder == nil,
+                  self.model.focusEnd == nil, !self.model.isDragging, !self.model.isFalling,
+                  !self.model.reduceMotion, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                  let screen = self.panel.screen ?? NSScreen.main else { return }
+            self.model.beginDragging()
+            let session = self.dragSession
+            let y = min(self.panel.frame.minY + 250, screen.visibleFrame.maxY - self.panel.frame.height)
+            self.panel.setFrameOrigin(NSPoint(x: self.panel.frame.minX, y: y))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in
+                guard let self, self.dragSession == session, self.model.isDragging else { return }
+                self.model.endDragging()
+            }
+        }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "♡"
         status.button?.toolTip = "TinyMe — a little company"
@@ -464,11 +489,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
-    @objc func show() { model.companionVisible = true; clampPosition(); panel.orderFrontRegardless(); updateBubblePosition() }
+    @objc func show() { model.companionVisible = true; clampPosition(); if !model.isDragging && !model.isFalling { settleOnGround() }; panel.orderFrontRegardless(); updateBubblePosition() }
     @objc func openDashboard() { model.dashboard = true; show() }
     @objc func hide() { model.companionVisible = false; bubblePanel.orderOut(nil); panel.orderOut(nil) }
     @objc func quit() { NSApp.terminate(nil) }
-    @objc func screenChanged() { clampPosition(); wanderer?.rest(for: 30, reanchor: true); updateBubblePosition() }
+    @objc func screenChanged() {
+        dropTimer = nil; dropPlan = nil; model.isFalling = false
+        clampPosition(); if !model.isDragging { settleOnGround() }
+        wanderer?.rest(for: 30, reanchor: true); updateBubblePosition()
+    }
     @objc func showRoutine() { showHome(.reminders) }
     @objc func showSettings() { showHome(.settings) }
     private func showHome(_ section: HomeSection) {
@@ -523,6 +552,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if abs(panel.frame.height - model.overlayHeight) > 0.5 {
             var frame = panel.frame; frame.size.height = model.overlayHeight
             panel.setFrame(frame, display: true); clampPosition()
+            if !model.isDragging && !model.isFalling { settleOnGround() }
         }
         updateBubblePosition()
     }
@@ -545,16 +575,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         clampPosition()
         let now = Date()
         let area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
-        let restingY = min(max(dragRestingY, area.minY), max(area.minY, area.maxY - panel.frame.height))
-        let plan = DropPlan(releaseY: panel.frame.minY, restingY: restingY, peakY: dragPeakY, started: now)
+        let ground = DropPlan.groundY(visibleMinY: area.minY, scale: model.preferences.characterScale)
+        let plan = DropPlan(releaseY: panel.frame.minY, groundY: ground, peakY: dragPeakY, started: now)
         let motion = model.preferences.dropReactions && !model.reduceMotion && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        guard motion, plan.duration > 0 else { completeDrop(high: motion && plan.isHigh); return }
+        guard motion, plan.duration > 0 else { settleOnGround(); completeDrop(high: motion && plan.isHigh); return }
         dropPlan = plan; model.isFalling = true; model.reactionActivity = "dragged"
         dropTimer = Timer.publish(every: 1.0 / 60, on: .main, in: .common).autoconnect().sink { [weak self] _ in
             guard let self, let plan = self.dropPlan else { return }
             let now = Date()
             if self.model.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || !self.model.companionVisible {
-                self.completeDrop(high: false); return
+                self.settleOnGround(); self.completeDrop(high: false); return
             }
             self.panel.setFrameOrigin(NSPoint(x: self.panel.frame.minX, y: plan.position(at: now)))
             if plan.isFinished(at: now) { self.completeDrop(high: plan.isHigh) }
@@ -562,15 +592,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func completeDrop(high: Bool) {
         dropTimer = nil; dropPlan = nil
-        clampPosition(); model.finishLanding(high: high)
+        clampPosition(); settleOnGround(); model.finishLanding(high: high)
         wanderer?.rest(for: high ? 30 : 20, reanchor: true)
         UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "position")
+    }
+    private func settleOnGround() {
+        guard let screen = panel.screen ?? NSScreen.main else { return }
+        let y = DropPlan.groundY(visibleMinY: screen.visibleFrame.minY, scale: model.preferences.characterScale)
+        panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: y))
     }
     private func resetPosition() {
         dropTimer = nil; dropPlan = nil; model.isFalling = false
         guard let screen = panel.screen ?? NSScreen.main else { return }
         panel.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - panel.frame.width - 20, y: screen.visibleFrame.minY + 12))
-        clampPosition()
+        clampPosition(); settleOnGround()
         wanderer?.rest(for: 20, reanchor: true)
         UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: "position")
     }
@@ -604,7 +639,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let area = screen.visibleFrame
         panel.setFrameOrigin(NSPoint(
             x: max(area.minX, min(panel.frame.minX, area.maxX - panel.frame.width)),
-            y: max(area.minY, min(panel.frame.minY, area.maxY - panel.frame.height))))
+            y: max(DropPlan.groundY(visibleMinY: area.minY, scale: model.preferences.characterScale), min(panel.frame.minY, area.maxY - panel.frame.height))))
     }
 }
 
@@ -630,22 +665,23 @@ struct DragPad: NSViewRepresentable {
         var dragBegan: (() -> Void)?
         var dragEnded: (() -> Void)?
         var down: NSPoint?
-        override func mouseDown(with event: NSEvent) { down = NSEvent.mouseLocation; pressedChanged?(true) }
+        var windowStart: NSPoint?
+        var dragging = false
+        override func mouseDown(with event: NSEvent) {
+            down = NSEvent.mouseLocation; windowStart = window?.frame.origin
+            dragging = false; pressedChanged?(true)
+        }
         override func mouseDragged(with event: NSEvent) {
-            guard let start = down else { return }
+            guard let start = down, let origin = windowStart else { return }
             let point = NSEvent.mouseLocation
-            if hypot(point.x - start.x, point.y - start.y) > 6 {
-                down = nil
-                dragBegan?()
-                window?.performDrag(with: event)
-                dragEnded?()
-                pressedChanged?(false)
+            if !dragging && hypot(point.x - start.x, point.y - start.y) > 6 {
+                dragging = true; dragBegan?()
             }
+            if dragging { window?.setFrameOrigin(NSPoint(x: origin.x + point.x - start.x, y: origin.y + point.y - start.y)) }
         }
         override func mouseUp(with event: NSEvent) {
-            if down != nil { clicked?() }
-            down = nil
-            pressedChanged?(false)
+            if dragging { dragEnded?() } else if down != nil { clicked?() }
+            down = nil; windowStart = nil; dragging = false; pressedChanged?(false)
         }
         override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
     }
