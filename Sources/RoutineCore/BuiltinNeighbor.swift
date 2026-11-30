@@ -18,7 +18,7 @@ public enum BuiltinNeighbor: String, CaseIterable, Identifiable {
         }
     }
     public var resourcePrefix: String { "default-" + rawValue }
-    public static let animationSuffixes = ["", "-walk", "-happy", "-dragged", "-teary"]
+    public static let animationSuffixes = ["", "-walk", "-happy", "-dragged", "-teary", "-sleep"]
     public static func saved(_ value: String) -> Self { Self(rawValue: value) ?? .cat }
     public func matches(_ query: String) -> Bool {
         query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (name + " " + kind + " " + note).localizedCaseInsensitiveContains(query.trimmingCharacters(in: .whitespacesAndNewlines))

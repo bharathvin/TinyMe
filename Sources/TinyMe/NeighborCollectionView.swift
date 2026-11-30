@@ -162,13 +162,14 @@ private struct NeighborMeetView: View {
             }
             HStack {
                 Picker("Preview moment", selection: $action) { ForEach(moments, id: \.0) { Text($0.1).tag($0.0) } }.frame(width: 220)
-                Button("Again") { replay = UUID() }
+                Button("Again") { replay = UUID(); if action == "sleep" { model.sleepySound(preview: true) } }
             }
             Text("Walks, gentle pats, reminders and sleepy moments.").font(.system(size: 11)).foregroundStyle(.secondary)
             Button(active ? "Already keeping you company" : "Bring \(neighbor.name) home", action: bringHome)
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(active)
             Text("Your personal character stays saved.").font(.system(size: 10)).foregroundStyle(.secondary)
-        }.padding(28).frame(width: 410).tint(model.preferences.accent.color)
+        }.onChange(of: action) { value in if value == "sleep" { model.sleepySound(preview: true) } }
+        .padding(28).frame(width: 410).tint(model.preferences.accent.color)
             .background(Color(red: 0.99, green: 0.98, blue: 0.96)).environment(\.colorScheme, .light)
     }
 }

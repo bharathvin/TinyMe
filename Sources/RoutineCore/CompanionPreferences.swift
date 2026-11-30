@@ -26,8 +26,9 @@ public struct CompanionPreferences: Codable, Equatable {
     public var reduceMotion = false
     public var idleBubbles = true
     public var greeting = "Hey 👋"
-    public var pickup = "Whee! ✨"
+    public var pickup = "Eep! ✧"
     public var interactionSounds = true
+    public var sleepSounds = true
     public var dropReactions = true
     public var greetingSound = false
     public var volume = 0.35
@@ -57,13 +58,14 @@ public struct CompanionPreferences: Codable, Equatable {
         quietStart = min(1439, max(0, quietStart)); quietEnd = min(1439, max(0, quietEnd))
         if ![5, 10, 15, 30].contains(snoozeMinutes) { snoozeMinutes = 10 }
         if !["cat", "dog"].contains(friendPet) { friendPet = "dog" }
+        if ["Whee! ✨", "Whoa… feet off the floor! ✧"].contains(pickup) { pickup = "Eep! ✧" }
         nickname = String(nickname.prefix(24))
         greeting = String(greeting.prefix(100)); pickup = String(pickup.prefix(100))
     }
 
     private enum CodingKeys: String, CodingKey {
         case nickname, characterScale, opacity, wandering, walkLength, playfulMoments, petting, friendship, friendPet, sharedPlay, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
-        case interactionSounds, dropReactions, greetingSound, volume, customSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
+        case interactionSounds, sleepSounds, dropReactions, greetingSound, volume, customSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
         case keepAbove, allDesktops, showName, accent
     }
     public init(from decoder: Decoder) throws {
@@ -85,6 +87,7 @@ public struct CompanionPreferences: Codable, Equatable {
         greeting = try c.decodeIfPresent(String.self, forKey: .greeting) ?? greeting
         pickup = try c.decodeIfPresent(String.self, forKey: .pickup) ?? pickup
         interactionSounds = try c.decodeIfPresent(Bool.self, forKey: .interactionSounds) ?? interactionSounds
+        sleepSounds = try c.decodeIfPresent(Bool.self, forKey: .sleepSounds) ?? sleepSounds
         dropReactions = try c.decodeIfPresent(Bool.self, forKey: .dropReactions) ?? dropReactions
         greetingSound = try c.decodeIfPresent(Bool.self, forKey: .greetingSound) ?? greetingSound
         volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? volume

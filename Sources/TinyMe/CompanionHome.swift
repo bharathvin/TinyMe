@@ -154,6 +154,11 @@ struct CompanionSettingsView: View {
                 if tab == .sound {
                     section("Sounds & little words", symbol: "bubble.left.and.text.bubble.right") {
                         toggle("Tiny sound effects", detail: "Original soft chirps for pickup, landings, tiny tears and happy giggles. Respects quiet time and Quiet focus.", binding: $model.preferences.interactionSounds)
+                        toggle("Sleepy sounds", detail: "One soft sleepy hum at bedtime. No looping snoring; quiet time and focus still apply.", binding: $model.preferences.sleepSounds)
+                        row("A cozy moment", detail: "Try the bed, breathing and little zzz.") {
+                            Button("Try bedtime") { model.act("sleep", text: "Zzz… ♡", seconds: 8); model.sleepySound(preview: true) }
+                                .disabled(model.currentReminder != nil || model.focusEnd != nil || model.isDragging || model.isFalling)
+                        }
                         toggle("Playful landings", detail: "Release to fall to the desktop floor. Higher drops bring a brief teary pout. Reduced Motion settles immediately.", binding: $model.preferences.dropReactions)
                         row("A little gravity", detail: "Watch a pickup and release back to the desktop floor.") {
                             Button("Lift & release") { model.previewLift?() }
@@ -173,7 +178,7 @@ struct CompanionSettingsView: View {
                             TextField("Hey 👋", text: $model.preferences.greeting).textFieldStyle(.roundedBorder).frame(width: 200).accessibilityLabel("Greeting bubble")
                         }
                         row("Pickup message", detail: "Something playful while you drag the character.") {
-                            TextField("Whee! ✨", text: $model.preferences.pickup).textFieldStyle(.roundedBorder).frame(width: 200).accessibilityLabel("Picked-up bubble")
+                            TextField("Eep! ✧", text: $model.preferences.pickup).textFieldStyle(.roundedBorder).frame(width: 200).accessibilityLabel("Picked-up bubble")
                         }
                         toggle("Greeting on click", detail: "Say your greeting only when you click the companion. Never during idle walks or reminders.", binding: $model.greetingSound)
                         row("Volume", detail: "Greeting and tiny sound effects volume.") {

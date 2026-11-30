@@ -105,12 +105,17 @@ final class CompanionModel: ObservableObject {
     var overlayHeight: Double {
         (preferences.showName ? 30 : 0) + 205 * preferences.characterScale + 16
     }
+    var bubbleWidth: Double {
+        guard !dashboard && currentReminder == nil else { return 320 }
+        let width = ((visibleMessage ?? "") as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
+        return min(280, max(110, ceil(width) + 76))
+    }
     var bubbleHeight: Double {
         if dashboard { return 176 }
         if currentReminder == nil && (isDragging || interactionText != nil) { return 94 }
         let text = visibleMessage ?? ""
         let font = NSFont.systemFont(ofSize: currentReminder == nil ? 13 : 15, weight: .semibold)
-        let textHeight = ceil((text as NSString).boundingRect(with: NSSize(width: 245, height: 2000),
+        let textHeight = ceil((text as NSString).boundingRect(with: NSSize(width: max(60, bubbleWidth - 75), height: 2000),
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]).height)
         let controls: Double = currentReminder == nil ? 66 : 142 + (waitingCount > 1 ? 24 : 0)
         return max(80, textHeight + controls)
@@ -124,6 +129,7 @@ final class CompanionModel: ObservableObject {
     }
     private var reactionEnds: Date?
     private var lastHello = Date.distantPast
+    private var lastSleepSound = Date.distantPast
     var currentReminder: ReminderMoment? { routine.pending.first }
     var waitingCount: Int { routine.pending.count }
     var reduceMotion: Bool { get { preferences.reduceMotion } set { preferences.reduceMotion = newValue } }
@@ -215,7 +221,7 @@ final class CompanionModel: ObservableObject {
     }
     func beginDragging() {
         dashboard = false; isDragging = true; isFalling = false
-        interactionText = preferences.pickup == "Whee! ✨" ? "Whoa… feet off the floor! ✧" : nil
+        interactionText = nil
         reactionStarted = Date(); reactionActivity = "dragged"; reactionEnds = nil
         dragStarted?(); interactionSound?(.pickup)
     }
@@ -230,14 +236,20 @@ final class CompanionModel: ObservableObject {
             reactionActivity = nil; interactionText = nil; interactionSound?(.landing); return
         }
         react(high ? "teary" : "landing", seconds: high ? 3.2 : 1.2)
-        interactionText = high ? "Oof… tiny tears. I’m okay! ♡" : "Soft landing. Ta-da! ✨"
+        interactionText = high ? "Sniff… ♡" : "Boop! ✨"
         interactionSound?(high ? .teary : .landing)
     }
     func petted(preview: Bool = false) {
         guard preferences.petting, currentReminder == nil, focusEnd == nil, !isDragging, !isFalling, !isQuiet, !dashboard else { return }
         react("happy", seconds: preview ? 5 : 2.8)
-        interactionText = ["That tickles! ♡", "Tiny pats, big happiness. ♡", "Hehe… one more pat?"].randomElement()
+        interactionText = ["Tickles! ♡", "Hehe! ♡", "One more? ♡"].randomElement()
         interactionSound?(.giggle)
+    }
+    func sleepySound(preview: Bool = false) {
+        guard preferences.sleepSounds, preferences.interactionSounds, !isQuiet,
+              !(preferences.muteDuringFocus && focusEnd != nil),
+              preview || Date().timeIntervalSince(lastSleepSound) >= 60 else { return }
+        lastSleepSound = Date(); interactionSound?(.sleepy)
     }
     func sayHello() {
         guard Date().timeIntervalSince(lastHello) > 1.5 else { return }
@@ -395,7 +407,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
         panel.contentView = NSHostingView(rootView: CompanionView(model: model, library: character))
-        let moments = LittleMomentPanel(contentRect: NSRect(x: 0, y: 0, width: 320, height: model.bubbleHeight),
+        let moments = LittleMomentPanel(contentRect: NSRect(x: 0, y: 0, width: model.bubbleWidth, height: model.bubbleHeight),
                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         moments.dismiss = { [weak model] in model?.dashboard = false }
         bubblePanel = moments
@@ -576,7 +588,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let width = 210 * model.preferences.characterScale
         let character = CGRect(x: panel.frame.midX - width / 2, y: panel.frame.minY + model.characterBottom,
                                width: width, height: 205 * model.preferences.characterScale)
-        let placement = BubblePlacement.resolve(character: character, bubble: CGSize(width: 320, height: model.bubbleHeight), screen: screen.visibleFrame)
+        let placement = BubblePlacement.resolve(character: character, bubble: CGSize(width: model.bubbleWidth, height: model.bubbleHeight), screen: screen.visibleFrame)
         if model.bubbleSide != placement.side { model.bubbleSide = placement.side }
         bubblePanel.setFrame(placement.frame, display: true)
         bubblePanel.ignoresMouseEvents = !(model.dashboard || model.currentReminder != nil)

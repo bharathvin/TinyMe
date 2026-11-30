@@ -55,6 +55,9 @@ struct CompanionView: View {
         }
         .padding(.horizontal, 20)
         .frame(width: 340, height: model.overlayHeight)
+        .onChange(of: model.displayActivity) { activity in
+            if activity == "sleep" { model.sleepySound() }
+        }
         .foregroundStyle(ink)
         .tint(model.preferences.accent.color)
     }

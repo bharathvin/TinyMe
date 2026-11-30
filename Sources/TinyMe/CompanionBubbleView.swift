@@ -13,7 +13,7 @@ struct CompanionBubbleView: View {
             else if let message = model.visibleMessage { reminder(message) }
             if model.bubbleSide == .above { tail }
         }
-        .padding(10).frame(width: 320, height: model.bubbleHeight,
+        .padding(10).frame(width: model.bubbleWidth, height: model.bubbleHeight,
                            alignment: model.bubbleSide == .below ? .top : .bottom)
         .foregroundStyle(bubbleInk).tint(model.preferences.accent.color)
         .environment(\.colorScheme, .light)
@@ -85,7 +85,7 @@ struct CompanionBubbleView: View {
                 }.font(.system(size: 11)).controlSize(.small)
                 Button("Dismiss") { model.finishReminder(celebrate: false) }.buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.secondary)
             }
-        }.padding(15).frame(width: 280).bubbleSurface()
+        }.padding(15).frame(width: model.currentReminder == nil ? model.bubbleWidth - 20 : 280).bubbleSurface()
     }
 }
 

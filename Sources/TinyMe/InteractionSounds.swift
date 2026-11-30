@@ -2,7 +2,7 @@ import AVFoundation
 
 /// Original tiny synthesized vocal-like chirps, generated locally with no recordings or service.
 @MainActor final class InteractionSounds {
-    enum Cue { case pickup, landing, teary, giggle }
+    enum Cue { case pickup, landing, teary, giggle, sleepy }
     private var player: AVAudioPlayer?
     private var lastCue = Date.distantPast
     func stop() { player?.stop() }
@@ -13,6 +13,7 @@ import AVFoundation
         switch cue {
         case .pickup: notes = [(920, 1400, 0.11), (1300, 1120, 0.12)]
         case .landing: notes = [(340, 210, 0.09), (780, 920, 0.12)]
+        case .sleepy: notes = [(390, 300, 0.18), (280, 210, 0.20), (210, 185, 0.15)]
         case .giggle: notes = [(760, 1100, 0.07), (890, 1250, 0.08), (780, 1050, 0.07), (1020, 1340, 0.10)]
         case .teary: notes = [(830, 590, 0.18), (720, 430, 0.22), (580, 470, 0.16)]
         }

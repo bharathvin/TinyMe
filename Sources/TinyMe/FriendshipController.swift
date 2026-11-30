@@ -257,6 +257,7 @@ private struct FriendPetView: View {
                 }
             }.frame(width: 176, height: 160)
         }.opacity(model.preferences.opacity)
+        .onChange(of: appearance.activity) { activity in if activity == "sleep" { model.sleepySound() } }
         .overlay(DragPad(pressedChanged: { _ in }, clicked: clicked, dragBegan: began, dragEnded: ended))
         .accessibilityLabel("TinyMe friend. Click or gently rub for happy pats; drag to pick up.")
     }
