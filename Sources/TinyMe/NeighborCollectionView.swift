@@ -19,6 +19,7 @@ struct NeighborCollectionView: View {
     @State private var query = ""
     @State private var favoritesOnly = false
     @State private var meeting: BuiltinNeighbor?
+    @State private var hovering: BuiltinNeighbor?
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var neighbors: [BuiltinNeighbor] {
         BuiltinNeighbor.allCases.filter { $0.matches(query) && (!favoritesOnly || favorites.contains($0.rawValue)) }
@@ -26,15 +27,15 @@ struct NeighborCollectionView: View {
     private var favorites: Set<String> { Set(saved.split(separator: ",").map(String.init)) }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 7) {
                         Text("Little Neighbors").font(.system(size: 29, weight: .bold, design: .rounded))
-                        Text("A small circle of good company.").font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text("Pick a friend to try their sounds and gestures.").font(.system(size: 13)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button { model.openStudio?() } label: { Label("Create your own", systemImage: "sparkles") }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(SoftButton(fill: model.preferences.accent.color, ink: .white, prominent: true))
                 }
                 if library.hasSavedArtwork { personalCard }
                 HStack(spacing: 12) {
@@ -57,12 +58,8 @@ struct NeighborCollectionView: View {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
                     ForEach(neighbors) { neighbor in card(neighbor) }
                 }
-                HStack(spacing: 7) {
-                    Image(systemName: "leaf")
-                    Text("Ready to join you. No account or generation needed.")
-                }.font(.system(size: 11)).foregroundStyle(.secondary).padding(.bottom, 8)
             }.padding(28)
-        }.background(Color(red: 0.99, green: 0.98, blue: 0.95))
+        }.background(TinyPalette.ivory)
             .sheet(item: $meeting) { neighbor in
                 NeighborMeetView(neighbor: neighbor, model: model, active: !library.hasArtwork && BuiltinNeighbor.saved(selected) == neighbor) {
                     bringHome(neighbor); meeting = nil
@@ -70,59 +67,78 @@ struct NeighborCollectionView: View {
             }
     }
     private var personalCard: some View {
-        HStack(spacing: 16) {
-            TimelineView(.animation(minimumInterval: 0.2, paused: reduced || model.reduceMotion)) { context in
-                CustomCharacterView(library: library, activity: "idle", time: context.date.timeIntervalSinceReferenceDate, still: reduced || model.reduceMotion)
-                    .scaleEffect(0.48).frame(width: 88, height: 95)
-            }
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Your little you").font(.system(size: 17, weight: .bold, design: .rounded))
-                Text("Your own familiar face, always here.").font(.system(size: 12)).foregroundStyle(.secondary)
-                Label(library.hasArtwork ? "Keeping you company" : "Saved on this Mac", systemImage: library.hasArtwork ? "checkmark.circle.fill" : "person.crop.circle")
-                    .font(.system(size: 10, weight: .medium)).foregroundStyle(model.preferences.accent.color)
+        HStack(spacing: 13) {
+            CustomCharacterView(library: library, activity: "wave", time: 0, still: true)
+                .scaleEffect(0.32).frame(width: 56, height: 56)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Your little you").font(.system(size: 16, weight: .bold, design: .rounded))
+                Text(library.hasArtwork ? "Your current companion" : "Saved on this Mac")
+                    .font(.system(size: 12)).foregroundStyle(TinyPalette.muted)
             }
             Spacer()
-            Button(library.hasArtwork ? "At home" : "Bring me back") {
-                library.enabled = true; model.companionVisible = true; model.visibilityChanged?()
-            }.buttonStyle(.bordered).disabled(library.hasArtwork)
-        }.padding(14).background(Color.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(model.preferences.accent.color.opacity(0.13)))
+            if library.hasArtwork {
+                Label("At home", systemImage: "checkmark.circle.fill").foregroundStyle(model.preferences.accent.color)
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+            } else {
+                Button("Bring me back") {
+                    library.enabled = true; model.companionVisible = true; model.visibilityChanged?()
+                }.buttonStyle(SoftButton())
+            }
+        }.padding(.vertical, 4).padding(.horizontal, 16)
+            .background(TinyPalette.lilac.opacity(0.65), in: RoundedRectangle(cornerRadius: 17))
     }
+
     private func card(_ neighbor: BuiltinNeighbor) -> some View {
         let active = !library.hasArtwork && BuiltinNeighbor.saved(selected) == neighbor
-        return VStack(alignment: .leading, spacing: 13) {
+        let saved = favorites.contains(neighbor.rawValue)
+        let hover = hovering == neighbor && !reduced && !model.reduceMotion
+        return VStack(spacing: 9) {
             ZStack(alignment: .topTrailing) {
                 Button { meeting = neighbor } label: {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 18).fill(neighbor.tint.opacity(0.58))
-                        Ellipse().fill(.white.opacity(0.55)).frame(width: 180, height: 90).offset(y: 30)
-                        TimelineView(.animation(minimumInterval: 0.15, paused: reduced || model.reduceMotion)) { context in
-                            DefaultPixelPet(time: reduced || model.reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate,
-                                activity: "idle", dog: neighbor == .dog, neighbor: neighbor).scaleEffect(0.8)
+                        LinearGradient(colors: [neighbor.tint, neighbor.tint.opacity(0.56)], startPoint: .top, endPoint: .bottom)
+                        Ellipse().fill(.white.opacity(0.68)).frame(width: 155, height: 32).offset(y: 48)
+                        ForEach(0..<4) { index in
+                            Image(systemName: index % 2 == 0 ? "sparkle" : "heart.fill")
+                                .font(.system(size: [15, 9, 12, 9][index]))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .offset(x: [-97, -83, 93, 76][index], y: [-17, -33, 20, -19][index])
                         }
-                    }.frame(height: 165).clipped()
+                        TimelineView(.animation(minimumInterval: hover ? 1 / 18 : 0.2, paused: reduced || model.reduceMotion)) { clock in
+                            let time = reduced || model.reduceMotion ? 0 : clock.date.timeIntervalSinceReferenceDate
+                            ZStack {
+                                DefaultPixelPet(time: time, activity: hover ? "giggle" : "idle", dog: neighbor == .dog, neighbor: neighbor)
+                                if hover { InteractionEffects(activity: "giggle", age: time, still: false, fallbackTears: false) }
+                            }.scaleEffect(0.62)
+                        }
+                    }.frame(maxWidth: .infinity).frame(height: 137)
+                        .clipShape(RoundedRectangle(cornerRadius: 15)).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Meet \(neighbor.name)")
+                    .onHover { inside in
+                        if inside { hovering = neighbor }
+                        else if hovering == neighbor { hovering = nil }
+                    }
                 Button { toggleFavorite(neighbor) } label: {
-                    Image(systemName: favorites.contains(neighbor.rawValue) ? "heart.fill" : "heart")
-                        .font(.system(size: 13, weight: .medium)).foregroundStyle(model.preferences.accent.color)
-                        .frame(width: 30, height: 30).background(.white.opacity(0.85), in: Circle())
-                }.buttonStyle(.plain).padding(10).accessibilityLabel("\(favorites.contains(neighbor.rawValue) ? "Unsave" : "Save") \(neighbor.name)")
+                    Image(systemName: saved ? "heart.fill" : "heart")
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(saved ? Color.pink : TinyPalette.ink)
+                        .frame(width: 30, height: 30).background(.white.opacity(0.9), in: Circle())
+                }.buttonStyle(.plain).padding(9).accessibilityLabel("\(saved ? "Unsave" : "Save") \(neighbor.name)")
             }
-            HStack(alignment: .firstTextBaseline) {
-                Text(neighbor.name).font(.system(size: 19, weight: .bold, design: .rounded))
-                Spacer()
-                Text(neighbor.kind).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-            }
-            Text(neighbor.note).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2).frame(height: 34, alignment: .top)
             HStack {
-                Button("Meet \(neighbor.name)") { meeting = neighbor }.buttonStyle(.plain).font(.system(size: 11, weight: .medium))
+                Button { meeting = neighbor } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(neighbor.name).font(.system(size: 17, weight: .bold, design: .rounded))
+                        Text(neighbor.kind).font(.system(size: 12)).foregroundStyle(TinyPalette.muted)
+                    }
+                }.buttonStyle(.plain)
                 Spacer()
                 Button(active ? "At home ✓" : "Bring home") { bringHome(neighbor) }
-                    .buttonStyle(.borderedProminent).controlSize(.small).disabled(active)
-                    .accessibilityLabel(active ? "\(neighbor.name) is at home" : "Bring \(neighbor.name) home")
-            }
-        }.padding(14).background(.white, in: RoundedRectangle(cornerRadius: 23))
-            .overlay(RoundedRectangle(cornerRadius: 23).stroke(active ? model.preferences.accent.color.opacity(0.4) : Color.black.opacity(0.04), lineWidth: 1))
+                    .buttonStyle(SoftButton(fill: model.preferences.accent.color.opacity(0.1), ink: model.preferences.accent.color))
+                    .disabled(active).accessibilityLabel(active ? "\(neighbor.name) is at home" : "Bring \(neighbor.name) home")
+            }.padding(.horizontal, 6).padding(.bottom, 3)
+        }.padding(9).background(.white, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(active ? model.preferences.accent.color : TinyPalette.ink.opacity(0.07)))
+            .shadow(color: TinyPalette.ink.opacity(0.045), radius: 6, y: 3)
     }
     private func bringHome(_ neighbor: BuiltinNeighbor) {
         selected = neighbor.rawValue; library.enabled = false
@@ -141,10 +157,10 @@ private struct NeighborMeetView: View {
     let active: Bool
     let bringHome: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var action = "idle"
-    @State private var replay = UUID()
-    private let moments = [("idle", "Rest"), ("walk-right", "Walk"), ("happy", "Happy"), ("giggle", "Giggle"), ("wave", "Wave"), ("dragged", "Picked up"), ("teary", "Little tears"), ("sleep", "Sleep")]
+    @StateObject private var previewLibrary = CharacterLibrary(loadSaved: false)
+    @State private var action = "wave"
+    @State private var replay = 0
+    private let moments = [("idle", "Rest"), ("walk-right", "Walk"), ("happy", "Happy"), ("giggle", "Giggle"), ("wave", "Wave"), ("dragged", "Picked up"), ("teary", "Little tears"), ("sleep", "Sleep"), ("work", "Focus"), ("meal", "Breakfast"), ("read", "Read"), ("water", "Water")]
     var body: some View {
         VStack(spacing: 18) {
             HStack {
@@ -152,30 +168,28 @@ private struct NeighborMeetView: View {
                 Spacer()
                 Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("Close neighbor preview")
             }
-            TimelineView(.animation(minimumInterval: 0.05, paused: reduced || model.reduceMotion)) { context in
-                ZStack {
-                    DefaultPixelPet(time: reduced || model.reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate,
-                        activity: action, dog: neighbor == .dog, neighbor: neighbor).id(replay)
-                    if action == "giggle" {
-                        InteractionEffects(activity: "giggle", age: context.date.timeIntervalSinceReferenceDate,
-                            still: reduced || model.reduceMotion, fallbackTears: false)
-                    }
-                }
-            }.frame(width: 350, height: 225).background(neighbor.tint.opacity(0.65), in: RoundedRectangle(cornerRadius: 26))
+            CompanionWorld(model: model, library: previewLibrary, neighbor: neighbor, moment: $action, replay: replay)
+                .frame(height: 225)
             VStack(spacing: 6) {
                 Text(neighbor.name).font(.system(size: 28, weight: .bold, design: .rounded))
                 Text(neighbor.note).font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
-            HStack {
-                Picker("Preview moment", selection: $action) { ForEach(moments, id: \.0) { Text($0.1).tag($0.0) } }.frame(width: 220)
-                Button("Again") { replay = UUID(); if action == "sleep" { model.sleepySound(preview: true) } }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 8) {
+                ForEach(moments, id: \.0) { moment in
+                    Button {
+                        action = moment.0; replay += 1
+                        model.sampleMoment(action, pet: neighbor)
+                    } label: {
+                        Text(moment.1).font(.system(size: 11, weight: .medium, design: .rounded))
+                            .frame(maxWidth: .infinity).padding(.vertical, 10)
+                            .background(action == moment.0 ? model.preferences.accent.color.opacity(0.15) : .white, in: RoundedRectangle(cornerRadius: 12))
+                    }.buttonStyle(.plain).accessibilityAddTraits(action == moment.0 ? .isSelected : [])
+                }
             }
-            Text("Walks, gentle pats, reminders and sleepy moments.").font(.system(size: 11)).foregroundStyle(.secondary)
             Button(active ? "Already keeping you company" : "Bring \(neighbor.name) home", action: bringHome)
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(active)
             Text("Your personal character stays saved.").font(.system(size: 10)).foregroundStyle(.secondary)
-        }.onChange(of: action) { value in if value == "sleep" { model.sleepySound(preview: true) } }
-        .padding(28).frame(width: 410).tint(model.preferences.accent.color)
+        }.padding(28).frame(width: 470).tint(model.preferences.accent.color)
             .background(Color(red: 0.99, green: 0.98, blue: 0.96)).environment(\.colorScheme, .light)
     }
 }

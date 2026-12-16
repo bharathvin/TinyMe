@@ -17,4 +17,15 @@ final class WanderPlanTests: XCTestCase {
         let narrow = WanderPlan(startX: 300, targetX: -100, bounds: 5...5, started: start)
         XCTAssertEqual(narrow.position(at: start.addingTimeInterval(20)), 5)
     }
+
+    func testFootstepsFollowTravelInBothDirectionsAndScaleWithTheCharacter() {
+        let right = WanderPlan(startX: 0, targetX: 120, bounds: 0...120, started: start, speed: 30)
+        let left = WanderPlan(startX: 120, targetX: 0, bounds: 0...120, started: start, speed: 30)
+        let mid = start.addingTimeInterval(2)
+        XCTAssertEqual(right.stridePhase(at: mid, scale: 1), 0.5, accuracy: 0.001)
+        XCTAssertEqual(right.stridePhase(at: mid, scale: 1.25), 0.2, accuracy: 0.001)
+        XCTAssertEqual(right.stridePhase(at: mid, scale: 1), left.stridePhase(at: mid, scale: 1))
+        XCTAssertEqual(right.stridePhase(at: start.addingTimeInterval(9), scale: 1), 0)
+        XCTAssertLessThan(right.stridePhase(at: start.addingTimeInterval(0.2), scale: 1), 0.05)
+    }
 }

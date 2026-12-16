@@ -85,4 +85,63 @@ final class RoutineTests: XCTestCase {
         state.remove(r.id)
         XCTAssertTrue(state.reminders.isEmpty && state.pending.isEmpty && state.snoozed.isEmpty)
     }
+
+    func testOldMomentsStayInReviewWithoutBlockingDesktopAfterWake() throws {
+        var state = RoutineState(reminders: [reminder(hour: 13), reminder(hour: 14)], now: date("2026-11-29T17:00:00Z"))
+        state.evaluate(now: date("2026-11-29T19:59:59Z"), calendar: calendar)
+        XCTAssertEqual(state.pending.count, 2)
+        XCTAssertEqual(state.onDesktop?.due, date("2026-11-29T19:00:00Z"))
+        let restored = try JSONDecoder().decode(RoutineState.self, from: JSONEncoder().encode(state))
+        state.evaluate(now: date("2026-11-29T20:00:00Z"), calendar: calendar)
+        XCTAssertNil(state.onDesktop)
+        XCTAssertEqual(state.pending, restored.pending)
+    }
+
+    func testSnoozeTargetsTheDisplayedMomentEvenWithOlderItemsWaiting() {
+        let now = date("2026-11-29T19:00:00Z")
+        var state = RoutineState(reminders: [], now: now)
+        let earlier = ReminderMoment(title: "Break", kind: .stretch, due: now.addingTimeInterval(-200))
+        let latest = ReminderMoment(title: "Book", kind: .read, due: now)
+        state.pending = [earlier, latest]
+        XCTAssertEqual(state.onDesktop, latest)
+        state.snooze(latest.id, now: now, minutes: 15)
+        XCTAssertEqual(state.onDesktop, earlier)
+        XCTAssertEqual(state.upcoming(after: now)?.due, now.addingTimeInterval(900))
+        state.evaluate(now: now.addingTimeInterval(900), calendar: calendar)
+        XCTAssertEqual(state.onDesktop?.id, latest.id)
+        XCTAssertEqual(state.pending.count, 2)
+        XCTAssertTrue(state.snoozed.isEmpty)
+    }
+
+    func testUpcomingComparesScheduleWaterAndSnoozesWithoutSending() {
+        let now = date("2026-11-29T18:45:00Z")
+        var state = RoutineState(reminders: [reminder()], now: now)
+        XCTAssertEqual(state.upcoming(after: now, calendar: calendar)?.kind, .meal)
+        let drink = now.addingTimeInterval(300)
+        XCTAssertEqual(state.upcoming(after: now, waterDue: drink, calendar: calendar)?.kind, .water)
+        state.snoozed = [.init(title: "Work", kind: .work, due: now.addingTimeInterval(180))]
+        XCTAssertEqual(state.upcoming(after: now, waterDue: drink, calendar: calendar)?.kind, .work)
+        XCTAssertTrue(state.pending.isEmpty)
+        XCTAssertEqual(state.snoozed.count, 1)
+        XCTAssertNil(RoutineState(reminders: [], now: now).upcoming(after: now, waterDue: now, calendar: calendar))
+    }
+
+    func testTimerCanSkipIdleSecondsWithoutSkippingDeliveryOrExpiry() {
+        let now = date("2026-11-29T19:00:11Z")
+        var state = RoutineState(reminders: [], now: now)
+        XCTAssertFalse(state.needsEvaluation(at: now.addingTimeInterval(1)))
+        XCTAssertTrue(state.needsEvaluation(at: now.addingTimeInterval(49)))
+        XCTAssertTrue(state.needsEvaluation(at: now.addingTimeInterval(-1)))
+        let moment = ReminderMoment(title: "Drink", kind: .water, due: now.addingTimeInterval(10))
+        state.pending = [moment]
+        XCTAssertNil(state.onDesktop)
+        XCTAssertTrue(state.needsEvaluation(at: moment.due))
+        state.evaluate(now: moment.due, calendar: calendar)
+        XCTAssertEqual(state.onDesktop, moment)
+        state.snooze(moment.id, now: moment.due, minutes: 5)
+        state.evaluate(now: moment.due.addingTimeInterval(299), calendar: calendar)
+        XCTAssertTrue(state.needsEvaluation(at: moment.due.addingTimeInterval(300)))
+        state.evaluate(now: moment.due.addingTimeInterval(3899), calendar: calendar)
+        XCTAssertTrue(state.needsEvaluation(at: moment.due.addingTimeInterval(3900)))
+    }
 }

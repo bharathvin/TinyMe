@@ -9,11 +9,11 @@ struct CharacterStudio: View {
     @StateObject private var packPreview = CharacterLibrary(loadSaved: false)
     @State private var recipe = StudioRecipe()
     @State private var pose = "idle"
+    @State private var step = 0
     @State private var replay = UUID()
     @State private var confirmRemove = false
     @State private var showSetup = false
     @State private var showAdvanced = false
-    @State private var showCreationOptions = false
     @State private var showImport = false
     @State private var creationPreview = false
     @State private var applied = false
@@ -30,24 +30,25 @@ struct CharacterStudio: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            steps
             HStack(alignment: .top, spacing: 0) {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 22) {
-                            subjectCard
-                            styles
-                            personalTouches
-                            DisclosureGroup("Creation options", isExpanded: $showCreationOptions) {
-                                VStack(alignment: .leading, spacing: 14) {
-                                    generationCard.id("provider")
-                                    if generator.provider == .local { engineCard.id("engine") }
-                                }.padding(.top, 12)
-                            }.font(.system(size: 13, weight: .semibold))
-                            importCard
+                            if step == 0 {
+                                subjectCard
+                                importCard
+                            } else if step == 1 {
+                                styles
+                                personalTouches
+                            } else {
+                                heading("3", "Meet your companion", "Create a portrait, check the little details, then add matching animations.")
+                                generationCard.id("provider")
+                                if generator.provider == .local { engineCard.id("engine") }
+                            }
                         }.padding(26)
-                    }.onChange(of: showSetup) { expanded in
+                    }.id(step).onChange(of: showSetup) { expanded in
                         if expanded {
-                            showCreationOptions = true
                             DispatchQueue.main.async {
                                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
                                     proxy.scrollTo(generator.provider == .openAI ? "provider" : "engine", anchor: generator.provider == .openAI ? .top : .bottom)
@@ -66,12 +67,15 @@ struct CharacterStudio: View {
         .foregroundStyle(ink).tint(accent).background(Color(red: 0.99, green: 0.98, blue: 0.96))
         .environment(\.colorScheme, .light)
         .onAppear {
-            generator.refresh(); if library.reference == nil { recipe.subject = .cat }
+            generator.refresh()
+            if library.reference == nil && !library.hasArtwork { recipe.subject = defaultPet == "dog" ? .dog : .cat }
             useDesktopReference = library.hasArtwork
             if let pack = generator.packURL { do { try packPreview.previewPack(pack) } catch { generator.error = error.localizedDescription } }
-            if generator.draft != nil { creationPreview = true }
         }
         .onDisappear { keyInput = "" }
+        .onChange(of: step) { index in
+            if index < 2 { creationPreview = false }
+        }
         .onChange(of: generator.draftURL) { _ in creationPreview = true; applied = false; pose = "idle" }
         .onChange(of: generator.packURL) { url in
             guard let url else { return }
@@ -99,11 +103,10 @@ struct CharacterStudio: View {
 
     private var header: some View {
         HStack(spacing: 16) {
-            Image(systemName: "sparkles").font(.system(size: 25)).foregroundStyle(accent)
-                .frame(width: 52, height: 52).background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 17))
+            Image(nsImage: GardenArt.icon).resizable().scaledToFit().frame(width: 52, height: 52)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Character Studio").font(.system(size: 25, weight: .bold, design: .rounded))
-                Text("A little you. A whole lot of personality.").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text("Start with a photo or a pet, then choose a look you love.").font(.system(size: 12)).foregroundStyle(.secondary)
             }
             Spacer()
             Label(generator.provider == .openAI ? "OpenAI · your API key" : "Made on your Mac", systemImage: generator.provider == .openAI ? "cloud" : "lock.shield")
@@ -111,6 +114,25 @@ struct CharacterStudio: View {
                 .padding(.horizontal, 13).padding(.vertical, 9).background(.white.opacity(0.8), in: Capsule())
         }.padding(.horizontal, 28).padding(.vertical, 20).background(.white.opacity(0.5))
             .overlay(alignment: .bottom) { Divider().opacity(0.5) }
+    }
+
+    private var steps: some View {
+        HStack(spacing: 12) {
+            ForEach(Array(["Choose your subject", "Pick a look", "Meet your companion"].enumerated()), id: \.offset) { index, title in
+                Button { step = index } label: {
+                    HStack(spacing: 9) {
+                        Text(index < step ? "✓" : "\(index + 1)")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .frame(width: 26, height: 26)
+                            .background(step == index ? accent : accent.opacity(0.08), in: Circle())
+                            .foregroundStyle(step == index ? .white : accent)
+                        Text(title).font(.system(size: 12, weight: step == index ? .bold : .medium, design: .rounded))
+                        Spacer(minLength: 0)
+                    }.padding(11).background(step == index ? .white : .clear, in: RoundedRectangle(cornerRadius: 14))
+                }.buttonStyle(.plain).disabled(generator.busy)
+                    .accessibilityAddTraits(step == index ? .isSelected : [])
+            }
+        }.padding(.horizontal, 26).padding(.vertical, 12)
     }
 
     private func heading(_ number: String, _ title: String, _ subtitle: String) -> some View {
@@ -170,10 +192,10 @@ struct CharacterStudio: View {
 
     private var subjectCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            heading("1", "Who’s your little companion?", "Start with yourself, or make a tiny four-legged friend.")
+            heading("1", "Choose your subject", "Start with yourself, or make a tiny four-legged friend.")
             HStack(spacing: 8) {
                 ForEach(StudioSubject.allCases) { subject in
-                    Button { recipe.subject = subject } label: {
+                    Button { recipe.subject = subject; creationPreview = false; pose = "idle" } label: {
                         Label(subject.rawValue, systemImage: subject.symbol)
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
                             .frame(maxWidth: .infinity).padding(.vertical, 10)
@@ -197,7 +219,7 @@ struct CharacterStudio: View {
                         }.frame(width: 76, height: 84).clipShape(RoundedRectangle(cornerRadius: 13))
                     }.buttonStyle(.plain).accessibilityLabel("Choose reference photo")
                     VStack(alignment: .leading, spacing: 7) {
-                        Text(library.reference == nil ? "Let’s meet the real you." : "Looking lovely. Let’s make you tiny.")
+                        Text(useDesktopReference && library.hasArtwork ? "Using your desktop character" : library.reference == nil ? "Choose a favorite photo" : "Your reference photo")
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
                         Text("A clear face, good light, and your favorite outfit.\nJPG, PNG or HEIC · up to 20 MB").font(.system(size: 11)).foregroundStyle(.secondary)
                         HStack(spacing: 15) {
@@ -213,7 +235,7 @@ struct CharacterStudio: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(recipe.subject == .cat ? "A tiny purr-sonality." : "Your new little best friend.")
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        Text("No photo needed. Pick any style below. Describe fur colors and markings in Little details.")
+                        Text("No photo needed. Choose a style and describe fur colors or markings in the next step.")
                             .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }.frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).padding(14).studioCard()
@@ -231,10 +253,10 @@ struct CharacterStudio: View {
 
     private var styles: some View {
         VStack(alignment: .leading, spacing: 14) {
-            heading("2", "Find your kind of cute", "One character, five lovely possibilities. Samples show the art style.")
+            heading("2", "Pick a look", "One character, five lovely possibilities. Samples show the art style.")
             HStack(alignment: .top, spacing: 8) {
                 ForEach(CharacterStyle.allCases) { style in
-                    Button { recipe.style = style } label: {
+                    Button { recipe.style = style; creationPreview = false } label: {
                         VStack(spacing: 9) {
                             ZStack(alignment: .topTrailing) {
                                 RoundedRectangle(cornerRadius: 14).fill(style.color.opacity(0.42))
@@ -258,7 +280,7 @@ struct CharacterStudio: View {
 
     private var personalTouches: some View {
         VStack(alignment: .leading, spacing: 14) {
-            heading("3", "Make it feel like you", "Small touches make a big personality.")
+            heading("♡", "A few personal touches", "Small touches make a big personality.")
             VStack(alignment: .leading, spacing: 13) {
                 if recipe.subject == .person {
                     Picker("Outfit", selection: $recipe.outfit) { ForEach(StudioOutfit.allCases) { Text($0.rawValue).tag($0) } }.font(.system(size: 12))
@@ -318,6 +340,16 @@ struct CharacterStudio: View {
         }.font(.system(size: 11)).foregroundStyle(.secondary)
     }
 
+    private var showingSample: Bool {
+        !creationPreview && (step == 1 || (step == 2 && recipe.style != .pixels))
+    }
+    private var previewCaption: String {
+        if creationPreview { return generator.recipe?.style.title ?? recipe.style.title }
+        if showingSample { return recipe.style.title + " · style sample" }
+        if recipe.subject == .person { return library.hasArtwork ? "Your desktop companion" : "Your current pet" }
+        return recipe.subject == .cat ? "Apricot · built-in cat" : "Pippin · built-in dog"
+    }
+    private var still: Bool { reduceMotion || model.reduceMotion }
     private var preview: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack {
@@ -326,20 +358,35 @@ struct CharacterStudio: View {
                 Text(creationPreview && generator.draft != nil ? "DRAFT" : "PREVIEW").font(.system(size: 9, weight: .bold)).padding(.horizontal, 8).padding(.vertical, 5).background(.white, in: Capsule())
             }
             if generator.draft != nil {
-                Text(generator.packURL == nil ? "Draft made with \(generator.draftEngineName)" : "Animations made with \(generator.packEngineName)").font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Picker("Preview", selection: $creationPreview) { Text("New creation").tag(true); Text("Preview choices").tag(false) }.pickerStyle(.segmented).font(.system(size: 11))
+                Picker("Preview", selection: $creationPreview) {
+                    Text("My choices").tag(false)
+                    Text("Saved draft").tag(true)
+                }.pickerStyle(.segmented).labelsHidden()
+                if creationPreview {
+                    Text(generator.packURL == nil ? generator.draftEngineName : generator.packEngineName)
+                        .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
-            ZStack {
-                RoundedRectangle(cornerRadius: 26).fill((creationPreview ? (generator.recipe?.style ?? recipe.style) : recipe.style).color.opacity(0.5))
-                VStack(spacing: 12) {
-                    Text(pose == "sleep" ? "Sweet little dreams… zzz" : "A little hello, just for you ♡")
-                        .font(.system(size: 11, weight: .medium, design: .rounded)).padding(.horizontal, 15).padding(.vertical, 10).background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 15))
-                    previewCharacter.frame(height: 218)
-                    Text(creationPreview ? (generator.recipe?.style.title ?? recipe.style.title) : (recipe.subject == .person ? "Your desktop companion" : "Built-in pixel \(recipe.subject == .cat ? "cat" : "dog")"))
-                        .font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(ink.opacity(0.7))
-                }.padding(.vertical, 20)
-            }.frame(height: 325)
-            if creationPreview && generator.packURL == nil {
+            VStack(spacing: 10) {
+                ZStack {
+                    if showingSample, let example = studioSample(recipe.style) {
+                        recipe.style.color.opacity(0.55)
+                        Image(nsImage: example).resizable().interpolation(recipe.style == .pixels ? .none : .high)
+                            .scaledToFit().padding(17)
+                    } else if creationPreview && generator.packURL == nil {
+                        (generator.recipe?.style ?? recipe.style).color.opacity(0.55)
+                        previewCharacter.frame(height: 221)
+                    } else {
+                        Garden(night: pose == "sleep", still: still)
+                        previewCharacter.frame(height: 221).offset(y: 12).id(replay)
+                    }
+                }.frame(maxWidth: .infinity).frame(height: 250).clipShape(RoundedRectangle(cornerRadius: 21))
+                Text(previewCaption).font(.system(size: 13, weight: .bold, design: .rounded))
+            }.padding(9).padding(.bottom, 6).background(.white, in: RoundedRectangle(cornerRadius: 27))
+            if showingSample {
+                Text("This kitten shows the finish. Your own character appears here after creation.")
+                    .font(.system(size: 12)).foregroundStyle(TinyPalette.muted).fixedSize(horizontal: false, vertical: true)
+            } else if creationPreview && generator.packURL == nil {
                 Label("Still portrait · animations come next", systemImage: "photo").font(.system(size: 11)).foregroundStyle(.secondary)
             } else {
                 HStack {
@@ -358,14 +405,15 @@ struct CharacterStudio: View {
                         Text("Walking, working, water, bedtime and more. This takes longer than a portrait.").font(.system(size: 10)).foregroundStyle(.secondary)
                     }
                 }
-            } else {
+            } else if !showingSample {
                 Text("From a tiny wave to a cozy bedtime.").font(.system(size: 15, weight: .bold, design: .rounded))
                 Text("Create a character first, then bring it to life with matching gestures for your daily reminders.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if recipe.subject == .person && library.hasArtwork { Text("\(CharacterAction.allCases.count - library.missingActions.count) of \(CharacterAction.allCases.count) actions ready").font(.system(size: 11, weight: .medium)).foregroundStyle(accent) }
                 if recipe.subject != .person {
-                    Text("Built-in idle loop + reminder props").font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
+                    Text("Includes gestures, bedtime and reminder props").font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
                     Button("Use this pixel \(recipe.subject == .cat ? "cat" : "dog") now") {
                         defaultPet = recipe.subject == .dog ? "dog" : "cat"; library.useOriginal()
+                        model.preferences.friendship = false; model.companionVisible = true; model.visibilityChanged?()
                     }.buttonStyle(.bordered).disabled(generator.busy)
                     Text("The built-in pixel friend works without setup. Create a new character to apply your selected style.").font(.system(size: 10)).foregroundStyle(.secondary)
                 }
@@ -379,14 +427,14 @@ struct CharacterStudio: View {
     @ViewBuilder private var previewCharacter: some View {
         if creationPreview, let draft = generator.draft {
             if generator.packURL != nil {
-                TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { context in
-                    CustomCharacterView(library: packPreview, activity: pose, time: context.date.timeIntervalSinceReferenceDate, still: reduceMotion).id(replay)
+                TimelineView(.animation(minimumInterval: 1.0 / 20, paused: still)) { context in
+                    CustomCharacterView(library: packPreview, activity: pose, time: context.date.timeIntervalSinceReferenceDate, still: still)
                 }
             } else { Image(nsImage: draft).resizable().interpolation(generator.recipe?.style == .pixels ? .none : .high).scaledToFit().padding(6) }
         } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { context in
-                if recipe.subject == .person && library.hasArtwork { CustomCharacterView(library: library, activity: pose, time: context.date.timeIntervalSinceReferenceDate, still: reduceMotion).id(replay) }
-                else { DefaultPixelPet(time: reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate, activity: pose, dog: recipe.subject == .dog || (recipe.subject == .person && defaultPet == "dog"), neighbor: recipe.subject == .person ? BuiltinNeighbor.saved(defaultPet) : nil) }
+            TimelineView(.animation(minimumInterval: 1.0 / 20, paused: still)) { context in
+                if recipe.subject == .person && library.hasArtwork { CustomCharacterView(library: library, activity: pose, time: context.date.timeIntervalSinceReferenceDate, still: still) }
+                else { DefaultPixelPet(time: still ? 0 : context.date.timeIntervalSinceReferenceDate, activity: pose, dog: recipe.subject == .dog || (recipe.subject == .person && defaultPet == "dog"), neighbor: recipe.subject == .person ? BuiltinNeighbor.saved(defaultPet) : nil) }
             }
         }
     }
@@ -403,9 +451,15 @@ struct CharacterStudio: View {
                 }
             }
             Spacer(minLength: 0)
-            if generator.busy { Button(generator.installing ? "Installing engine…" : "Stop creation") { generator.cancel() }.buttonStyle(.bordered).disabled(generator.installing) }
+            if step > 0 && !generator.busy {
+                Button("Back") { step -= 1 }.buttonStyle(.bordered).controlSize(.large)
+            }
+            if !generator.busy && step < 2 {
+                Button(step == 0 ? "Pick a look →" : "Meet your companion →") { step += 1 }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+            } else if generator.busy { Button(generator.installing ? "Installing engine…" : "Stop creation") { generator.cancel() }.buttonStyle(.bordered).disabled(generator.installing) }
             else if !generator.canGenerate {
-                Button { showCreationOptions = true; showSetup = true } label: { Label("Set up to create", systemImage: "cpu") }.buttonStyle(.borderedProminent).controlSize(.large)
+                Button { step = 2; showSetup = true } label: { Label("Set up to create", systemImage: "cpu") }.buttonStyle(.borderedProminent).controlSize(.large)
             } else {
                 Button { requestPortrait() } label: {
                     Label(generator.draft == nil ? "Create my little companion" : "Create a new variation", systemImage: "sparkles")
@@ -421,7 +475,7 @@ struct CharacterStudio: View {
     private func chooseStudioReference() {
         let previous = library.reference
         library.chooseReference()
-        if library.reference !== previous { useDesktopReference = false }
+        if library.reference !== previous { useDesktopReference = false; creationPreview = false }
     }
     private func requestAnimations() {
         if generator.provider == .openAI { cloudAnimations = true; showCloudConfirmation = true }
@@ -470,7 +524,14 @@ extension CharacterStyle {
     }
 }
 
-private func studioSample(_ style: CharacterStyle) -> NSImage? {
-    guard let url = Bundle.module.url(forResource: style.rawValue, withExtension: "png", subdirectory: "StudioResources") else { return nil }
-    return NSImage(contentsOf: url)
-}
+private let styleSamples: [CharacterStyle: NSImage] = {
+    var samples: [CharacterStyle: NSImage] = [:]
+    for style in CharacterStyle.allCases {
+        if let url = Bundle.module.url(forResource: style.rawValue, withExtension: "png", subdirectory: "StudioResources") {
+            samples[style] = NSImage(contentsOf: url)
+        }
+    }
+    return samples
+}()
+
+private func studioSample(_ style: CharacterStyle) -> NSImage? { styleSamples[style] }

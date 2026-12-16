@@ -18,6 +18,10 @@ final class StudioRecipeTests: XCTestCase {
         var recipe = StudioRecipe()
         for subject in [StudioSubject.cat, .dog] {
             recipe.subject = subject; recipe.outfit = .smart
+            for style in CharacterStyle.allCases {
+                recipe.style = style
+                XCTAssertFalse(recipe.portraitPrompt.contains("person"))
+            }
             XCTAssertFalse(recipe.portraitPrompt.contains("reference photo"))
             XCTAssertFalse(recipe.portraitPrompt.contains(recipe.outfit.direction))
             XCTAssertTrue(recipe.actionPrompt(.work).contains("never a human"))

@@ -83,6 +83,7 @@ import RoutineCore
         guard let model, !petHeld, petDrop == nil, game?.phase == .resting, model.currentReminder == nil else { return }
         momentActivity = "wave"; happyUntil = Date().addingTimeInterval(2.4)
         appearance.activity = "wave"; appearance.hearts = false
+        if model.voiceAllowed { model.previewSound?(.greeting(for: appearance.dog ? .dog : .cat), model.preferences.soundStyle) }
     }
     private func patFriend() {
         guard let model, !model.isQuiet, model.currentReminder == nil, model.focusEnd == nil, game?.phase == .resting, petDrop == nil, !highFivePending else { return }
@@ -158,7 +159,7 @@ import RoutineCore
             model.focusEnd == nil && model.currentReminder == nil && game?.phase == .resting && now >= happyUntil)
         if hoverActive && !hover { model.hoverSound?(false) }
         hoverActive = hover
-        if hoverSmile.shouldPlaySound { model.hoverSound?(true) }
+        if hoverSmile.shouldPlaySound && model.preferences.hoverGiggles { model.hoverSound?(true) }
         let petEligible = !hover && model.preferences.petting && !petHeld && !ballHeld && !model.controlsOpen &&
             !model.isQuiet && model.focusEnd == nil && model.currentReminder == nil && game?.phase == .resting && now > happyUntil
         if petting.sample(x: pointer.x, y: pointer.y, at: now, eligible: petEligible && petPanel.frame.insetBy(dx: 35, dy: 25).contains(pointer)) { patFriend() }
@@ -219,7 +220,7 @@ import RoutineCore
             if abs(delta) > 6 && !model.controlsOpen && !overPet {
                 game.placePet(at: game.petX + min(abs(delta), dt * 110) * (delta < 0 ? -1 : 1))
             }
-            if !overPet && model.preferences.playfulMoments && !model.controlsOpen && !model.dashboard && model.activity == "idle" && model.reactionActivity == nil && now >= nextMoment {
+            if !overPet && !model.hoverHappy && model.preferences.playfulMoments && !model.controlsOpen && !model.dashboard && model.activity == "idle" && model.reactionActivity == nil && now >= nextMoment {
                 self.game = game
                 if Bool.random() { highFive() }
                 else {
@@ -261,6 +262,7 @@ import RoutineCore
 
 private struct FriendPetView: View {
     @ObservedObject var appearance: FriendAppearance
+    @State private var reactionStart = Date()
     @ObservedObject var model: CompanionModel
     let clicked: () -> Void
     let began: () -> Void
@@ -271,15 +273,18 @@ private struct FriendPetView: View {
             ZStack {
                 DefaultPixelPet(time: model.reduceMotion || reduced ? 0 : context.date.timeIntervalSinceReferenceDate,
                     activity: appearance.activity, dog: appearance.dog).scaleEffect(0.65)
-                if appearance.activity == "giggle" {
-                    InteractionEffects(activity: "giggle", age: context.date.timeIntervalSinceReferenceDate,
+                if ["giggle", "wave", "dragged", "landing", "happy"].contains(appearance.activity) {
+                    InteractionEffects(activity: appearance.activity, age: max(0, context.date.timeIntervalSince(reactionStart)),
                         still: model.reduceMotion || reduced, fallbackTears: false).scaleEffect(0.65)
                 } else if appearance.hearts {
                     Image(systemName: "heart.fill").font(.system(size: 13)).foregroundStyle(.pink.opacity(0.75)).offset(y: -60)
                 }
             }.frame(width: 176, height: 160)
         }.opacity(model.preferences.opacity)
-        .onChange(of: appearance.activity) { activity in if activity == "sleep" { model.sleepySound() } }
+        .onChange(of: appearance.activity) { activity in
+            reactionStart = Date()
+            if activity == "sleep" { model.sleepySound() }
+        }
         .overlay(DragPad(pressedChanged: { _ in }, clicked: clicked, dragBegan: began, dragEnded: ended))
         .accessibilityLabel("TinyMe friend. Click to wave, hover for one second to giggle with hearts, gently rub for pats; drag to pick up.")
         .accessibilityValue(appearance.activity == "giggle" ? "Giggling with love" : "Ready for company")
@@ -290,14 +295,9 @@ private struct PlayBallView: View {
     let began: () -> Void
     let released: (NSPoint, NSPoint) -> Void
     var body: some View {
-        ZStack {
-            Circle().fill(Color(red: 0.98, green: 0.69, blue: 0.43))
-            Circle().stroke(.white.opacity(0.85), lineWidth: 2).padding(8)
-            Capsule().fill(.white.opacity(0.7)).frame(width: 3, height: 30).rotationEffect(.degrees(-30))
-            Circle().fill(.white.opacity(0.7)).frame(width: 6, height: 6).offset(x: -7, y: -8)
-        }.frame(width: 30, height: 30).shadow(color: .black.opacity(0.12), radius: 2, y: 2)
-        .frame(width: 40, height: 40)
-        .overlay(BallThrowPad(began: began, released: released))
+        PocketProp.ball.view(time: 0)
+            .frame(width: 40, height: 40).shadow(color: .black.opacity(0.12), radius: 2, y: 2)
+            .overlay(BallThrowPad(began: began, released: released))
         .accessibilityLabel("Play ball. Drag and release to throw for your little friend.")
     }
 }

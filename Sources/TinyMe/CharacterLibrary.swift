@@ -54,11 +54,18 @@ final class CharacterLibrary: ObservableObject {
         }
     }
 
-    func image(for activity: String, time: Double, still: Bool) -> NSImage? {
+    func image(for activity: String, time: Double, still: Bool, stridePhase: Double? = nil) -> NSImage? {
         let key: String = activity == "focus" ? "work" : activity == "giggle" && frames["giggle"] == nil ? "happy" : activity
         let fallback = key == "teary" && frames["dragged"] != nil ? "dragged" : "idle"
         let selected = frames[key] == nil ? fallback : key
         guard let sequence = frames[selected], !sequence.isEmpty else { return nil }
+        if selected.hasPrefix("walk-"), let stridePhase, !still {
+            return sequence[min(sequence.count - 1, Int(stridePhase * Double(sequence.count)))]
+        }
+        if selected == "wave" && sequence.count == 6 {
+            let motion = GreetingMotion(elapsed: time, still: still)
+            return motion.resting ? frames["idle"]?.first : sequence[motion.frame]
+        }
         if activity == "giggle" {
             return sequence[GiggleLoop.index(count: sequence.count, time: time,
                 frameRate: speeds[selected] ?? speed, usingHappyFallback: selected == "happy", still: still)]
@@ -221,14 +228,22 @@ struct CustomCharacterView: View {
     let activity: String
     let time: Double
     let still: Bool
+    var stridePhase: Double? = nil
     @State private var actionStarted = Date().timeIntervalSinceReferenceDate
     var body: some View {
         ZStack {
-            Ellipse().fill(.black.opacity(0.1)).frame(width: 80, height: 8).offset(y: 88)
-            if let image = library.image(for: activity, time: time - actionStarted, still: still) {
+            let age = max(0, time - actionStarted)
+            let hello = activity == "wave" ? GreetingMotion(elapsed: age, still: still) : nil
+            let loft = hello?.lift ?? 0
+            if activity != "dragged" {
+                Ellipse().fill(.black.opacity(0.14 - loft * 0.004)).frame(width: 82 - loft, height: 8)
+                    .blur(radius: 1.3).offset(y: 81)
+            }
+            if let image = library.image(for: activity, time: age, still: still, stridePhase: stridePhase) {
                 Image(nsImage: image).interpolation(library.name.contains("Pocket Pixels") || library.name == "My expressive TinyMe" ? .none : .high).resizable().scaledToFit()
                     .frame(width: 170, height: 190)
-                    .offset(y: still || activity == "sleep" ? 0 : sin(time * 1.8) * 0.8)
+                    .rotationEffect(.degrees(hello?.tilt ?? 0), anchor: UnitPoint(x: 0.55, y: 0.92))
+                    .offset(y: hello != nil ? -loft : still || activity == "sleep" ? 0 : sin(time * 1.8) * 0.8)
             }
         }.frame(width: 210, height: 205)
             .onChange(of: activity) { _ in actionStarted = Date().timeIntervalSinceReferenceDate }

@@ -18,13 +18,19 @@ struct CompanionView: View {
         VStack(spacing: 8) {
             Spacer(minLength: 0)
             if model.preferences.showName {
-                Text(displayName.uppercased())
-                    .font(.system(size: 9, weight: .semibold, design: .rounded)).tracking(3)
-                    .foregroundStyle(ink.opacity(0.5)).padding(.top, 6)
+                HStack(spacing: 5) {
+                    Image(systemName: library.hasArtwork ? "heart.fill" : "pawprint.fill")
+                        .font(.system(size: 9)).foregroundStyle(model.preferences.accent.color)
+                    Text(displayName).lineLimit(1).font(.system(size: 11, weight: .bold, design: .rounded))
+                }
+                .padding(.horizontal, 10).frame(height: 21).background(.white.opacity(0.92), in: Capsule())
+                .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
+                .opacity(model.hasBubble ? 0 : model.preferences.opacity)
             }
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: model.reduceMotion || systemReduceMotion)) { context in
                 let still = model.reduceMotion || systemReduceMotion
                 let age = max(0, context.date.timeIntervalSince(model.hoverHappy && model.reactionActivity == nil ? model.hoverStarted : model.reactionStarted))
+                let stride = still ? nil : model.walkPlan?.stridePhase(at: context.date, scale: model.preferences.characterScale)
                 let bounce = model.reactionActivity == "landing" && !still ? sin(age * 22) * exp(-age * 7) : 0
                 let tickle = model.displayActivity == "happy" && !still ? sin(age * 16) * exp(-age * 1.2) : 0
                 let giggle = model.displayActivity == "giggle" && !still ? sin(age * 11) : 0
@@ -32,15 +38,15 @@ struct CompanionView: View {
                     Group {
                         if library.hasArtwork {
                             CustomCharacterView(library: library, activity: model.displayActivity,
-                                time: context.date.timeIntervalSinceReferenceDate, still: still)
+                                time: context.date.timeIntervalSinceReferenceDate, still: still, stridePhase: stride)
                         } else {
                             DefaultPixelPet(time: still ? 0 : context.date.timeIntervalSinceReferenceDate,
-                                activity: model.displayActivity, dog: defaultPet == "dog", neighbor: BuiltinNeighbor.saved(defaultPet))
+                                activity: model.displayActivity, dog: defaultPet == "dog", neighbor: BuiltinNeighbor.saved(defaultPet), stridePhase: stride)
                         }
                     }
+                    .id(model.displayActivity == "wave" ? model.reactionStarted : .distantPast)
                     .scaleEffect(x: 1 + bounce * 0.09, y: 1 - bounce * 0.10, anchor: .bottom)
-                    .rotationEffect(.degrees(!still && model.isDragging ? sin(age * 7) * 3 : !still && model.displayActivity == "wave" ? sin(age * 7) * 2 : tickle * 3 + giggle * 1.2))
-                    .offset(y: !still && model.displayActivity == "wave" ? -abs(sin(age * 8)) * 2.5 : 0)
+                    .rotationEffect(.degrees(!still && model.isDragging ? sin(age * 7) * 3 : tickle * 3 + giggle * 1.2))
                     InteractionEffects(activity: model.displayActivity, age: still ? 0.3 : age, still: still,
                         fallbackTears: library.hasArtwork && library.frames["teary"] == nil)
                         .allowsHitTesting(false)

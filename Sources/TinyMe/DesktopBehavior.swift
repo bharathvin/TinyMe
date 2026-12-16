@@ -9,6 +9,11 @@ final class GreetingVoice {
     private let speaker = AVSpeechSynthesizer()
     private var lastSpoken = Date.distantPast
     private var player: AVAudioPlayer?
+    func stop() {
+        if speaker.isSpeaking { speaker.stopSpeaking(at: .immediate) }
+        player?.stop()
+        player = nil
+    }
     func sayHey(preview: Bool = false, volume: Double = 0.35, clip: String? = nil) {
         guard preview || (!speaker.isSpeaking && player?.isPlaying != true && Date().timeIntervalSince(lastSpoken) > 1.5) else { return }
         if preview { speaker.stopSpeaking(at: .immediate); player?.stop() }
@@ -17,7 +22,7 @@ final class GreetingVoice {
         }
         let utterance = AVSpeechUtterance(string: "Hey!")
         utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
-        utterance.rate = 0.47; utterance.pitchMultiplier = 1.18; utterance.volume = Float(volume)
+        utterance.rate = 0.48; utterance.pitchMultiplier = 1.31; utterance.volume = Float(volume * 0.82)
         speaker.speak(utterance)
         lastSpoken = Date()
     }
@@ -44,7 +49,6 @@ final class DesktopWanderer {
     private weak var model: CompanionModel?
     private weak var panel: NSPanel?
     private var timer: AnyCancellable?
-    private var plan: WanderPlan?
     private var schedule = IdleBehaviorSchedule(now: Date())
     private var anchorX: Double
     private let canWalk: () -> Bool
@@ -70,7 +74,7 @@ final class DesktopWanderer {
     }
     private var wakeObservers = Set<AnyCancellable>()
     func rest(for seconds: Double, reanchor: Bool = false) {
-        plan = nil; model?.locomotionActivity = nil
+        if model?.walkPlan != nil { model?.walkPlan = nil }
         previewActive = false; previewStarts = nil
         if reanchor, let panel { anchorX = panel.frame.minX }
         schedule.rest(at: Date(), for: seconds)
@@ -103,7 +107,7 @@ final class DesktopWanderer {
             else { model.hoverSound?(false) }
             model.hoverHappy = hover
         }
-        if hoverSmile.shouldPlaySound { model.hoverSound?(true) }
+        if hoverSmile.shouldPlaySound && model.preferences.hoverGiggles { model.hoverSound?(true) }
         if petting.sample(x: pointer.x, y: pointer.y, at: now,
                           eligible: !hover && model.preferences.petting && !model.pointerDown && !model.isDragging && !model.isFalling &&
                             !model.dashboard && !model.controlsOpen && !model.isQuiet && model.currentReminder == nil &&
@@ -119,17 +123,17 @@ final class DesktopWanderer {
         }
         let eligible = previewActive ? previewAllowed : (model.canBePlayful && !nearby)
         guard sessionActive, eligible, panel.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            if plan != nil { plan = nil; model.locomotionActivity = nil }
+            if model.walkPlan != nil { model.walkPlan = nil }
             previewActive = false
             schedule.rest(at: now, for: nearby ? 20 : 12)
             return
         }
-        if let plan {
+        if let plan = model.walkPlan {
             guard (model.wandering || previewActive) && canWalk() else { rest(for: 20); return }
             // Deliberately horizontal: bubbles and playful poses never change the desktop height.
             panel.setFrameOrigin(NSPoint(x: plan.position(at: now), y: panel.frame.minY))
             if plan.isFinished(at: now) {
-                self.plan = nil; model.locomotionActivity = nil
+                model.walkPlan = nil
                 previewActive = false
                 schedule.finishedStroll(at: now)
                 if model.preferences.walkLength == .long { schedule.rest(at: now, for: Double.random(in: 45...85)) }
@@ -159,8 +163,7 @@ final class DesktopWanderer {
         let distance = model.preferences.walkLength == .long ? Double.random(in: 320...620) : Double.random(in: 55...115)
         let target = RoamingArea.target(from: x, bounds: bounds, distance: distance, preferRight: Bool.random())
         guard abs(target - x) >= 20 else { return false }
-        plan = WanderPlan(startX: x, targetX: target, bounds: bounds, started: now, speed: model.preferences.walkSpeed)
-        model.locomotionActivity = target > x ? "walk-right" : "walk-left"
+        model.walkPlan = WanderPlan(startX: x, targetX: target, bounds: bounds, started: now, speed: model.preferences.walkSpeed)
         return true
     }
 }

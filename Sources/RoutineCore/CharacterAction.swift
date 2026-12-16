@@ -32,7 +32,7 @@ public enum CharacterAction: String, CaseIterable, Identifiable, Codable {
     public var direction: String {
         switch self {
         case .idle: return "A warm small smile, curious glances, gentle breathing and natural blinks."
-        case .wave: return "Bright eyes, a friendly open smile, a small head tilt and a gentle hand wave."
+        case .wave: return "Six consecutive full-body hello poses. 1 Dips with knees bent in anticipation. 2 Springs onto one foot, lifting the other knee and raising an open hand. 3 Balances on one foot with a joyful high outward wave above the head, the other leg kicked playfully to the side, huge open smile and bright eyes. 4 Same lifted leg, waving wrist tilted inward, eyes squeezed into smiling crescents. 5 Lowers the raised knee while finishing the wave. 6 Lands with relaxed knees and a warm smile. Keep the support foot and waving side consistent. For pets, lift one front paw high, perk the ears and wiggle the tail instead, keeping animal anatomy. No symbols or text."
         case .water: return "Lift a bottle, take a small sip with softly relaxed eyes, then lower it."
         case .meal: return "Hold a bowl and spoon, take a bite, with a subtle content expression."
         case .stretch: return "Raise and lower arms slowly; gently closed eyes at the top of the stretch."

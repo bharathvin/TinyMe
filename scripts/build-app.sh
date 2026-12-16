@@ -11,6 +11,13 @@ APP="$STAGING_ROOT/TinyMe.app"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN_DIR/TinyMe" "$APP/Contents/MacOS/TinyMe"
 mkdir -p "$APP/Contents/Resources"
+ICONSET="$STAGING_ROOT/TinyMe.iconset"
+mkdir -p "$ICONSET"
+for SIZE in 16 32 128 256 512; do
+    sips -z "$SIZE" "$SIZE" Sources/TinyMe/StudioResources/tiny-icon.png --out "$ICONSET/icon_${SIZE}x${SIZE}.png" >/dev/null
+    sips -z "$((SIZE * 2))" "$((SIZE * 2))" Sources/TinyMe/StudioResources/tiny-icon.png --out "$ICONSET/icon_${SIZE}x${SIZE}@2x.png" >/dev/null
+done
+iconutil --convert icns "$ICONSET" --output "$APP/Contents/Resources/TinyMe.icns"
 for RESOURCE in "$BIN_DIR"/*.bundle; do
     if [ -d "$RESOURCE" ]; then
         ditto --norsrc --noextattr "$RESOURCE" "$APP/Contents/Resources/$(basename "$RESOURCE")"
@@ -21,6 +28,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>TinyMe</string>
+<key>CFBundleIconFile</key><string>TinyMe</string>
 <key>CFBundleIdentifier</key><string>local.tinyme.companion</string>
 <key>CFBundleExecutable</key><string>TinyMe</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -36,18 +44,15 @@ xattr -cr "$APP"
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 mkdir -p "$(dirname "$FINAL_APP")"
+# Preserve a clean signed copy even when Finder later adds metadata to the synced app.
+ARCHIVE="build/TinyMe-macOS.zip"
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "$STAGING_ROOT/TinyMe-macOS.zip"
+ditto -x -k "$STAGING_ROOT/TinyMe-macOS.zip" "$STAGING_ROOT/check"
+codesign --verify --deep --strict "$STAGING_ROOT/check/TinyMe.app"
 ditto --norsrc --noextattr "$APP" "$FINAL_APP"
-VERIFIED=false
-for ATTEMPT in 1 2 3 4 5; do
-    xattr -cr "$FINAL_APP"
-    if codesign --verify --deep --strict "$FINAL_APP"; then
-        VERIFIED=true
-        break
-    fi
-    sleep 0.25
-done
-if [ "$VERIFIED" != true ]; then
-    echo "App verification failed after publishing; the app is not ready to share." >&2
-    exit 1
-fi
-echo "Built $FINAL_APP — open it in Finder to meet TinyMe."
+codesign --verify --deep "$FINAL_APP"
+# Verify all published contents again without the sync provider's Finder attributes.
+ditto --norsrc --noextattr "$FINAL_APP" "$STAGING_ROOT/published/TinyMe.app"
+codesign --verify --deep --strict "$STAGING_ROOT/published/TinyMe.app"
+cp "$STAGING_ROOT/TinyMe-macOS.zip" "$ARCHIVE"
+echo "Built $FINAL_APP and $ARCHIVE — open the app in Finder to meet TinyMe."

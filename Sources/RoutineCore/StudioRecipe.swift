@@ -31,9 +31,9 @@ public enum CharacterStyle: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .pixels: return "Detailed crisp pixel art with visible square pixels, clean dark outlines, controlled palette and charming game-sprite shading. No smooth airbrushing."
         case .paper: return "Premium flat illustrated die-cut sticker, bold smooth contours, clean white sticker rim, expressive illustrated eyes and restrained pastel cel shading."
-        case .plush: return "A miniature handmade plush person, soft tactile fuzzy fabric, tiny embroidered features, subtle seams, rounded limbs and polished studio lighting."
-        case .toy: return "A premium 3D matte vinyl collectible person, rounded sculpted forms, expressive face, soft studio lighting and beautifully clean material rendering."
-        case .clay: return "A handcrafted polymer-clay miniature person with delicate tactile texture, rounded features, expressive eyes and gentle stop-motion charm."
+        case .plush: return "A miniature handmade plush figure, soft tactile fuzzy fabric, tiny embroidered features, subtle seams, rounded limbs and polished studio lighting."
+        case .toy: return "A premium 3D matte vinyl collectible figure, rounded sculpted forms, expressive face, soft studio lighting and beautifully clean material rendering."
+        case .clay: return "A handcrafted polymer-clay miniature figure with delicate tactile texture, rounded features, expressive eyes and gentle stop-motion charm."
         }
     }
 }

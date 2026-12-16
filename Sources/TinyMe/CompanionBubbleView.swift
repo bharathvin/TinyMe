@@ -24,7 +24,13 @@ struct CompanionBubbleView: View {
     private var quickActions: some View {
         VStack(spacing: 10) {
             HStack {
-                Text("Quick actions ♡").font(.system(size: 13, weight: .semibold, design: .rounded))
+                Button { model.openHome?() } label: {
+                    HStack(spacing: 5) {
+                        Image(nsImage: GardenArt.icon).resizable().frame(width: 21, height: 21)
+                        Text("TinyMe").font(.system(size: 14, weight: .bold, design: .rounded))
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                    }
+                }.buttonStyle(.plain).accessibilityLabel("Open My companions")
                 Spacer()
                 Menu {
                     Button("Take a walk now") { model.previewWalk?() }
@@ -32,7 +38,7 @@ struct CompanionBubbleView: View {
                     Button("Water in 30 minutes") { model.scheduleWater(minutes: 30); model.dashboard = false }
                     Button("Wave hello") { model.dashboard = false; model.act("wave", text: "Hi, you. ♡") }
                     if model.hasFocus { Button("End focus session") { model.stopFocus(); model.dashboard = false } }
-                    Button("Hide TinyMe") { model.companionVisible = false }
+                    Button("Hide TinyMe") { model.dashboard = false; model.companionVisible = false; model.visibilityChanged?() }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)) }
                     .menuStyle(.borderlessButton).frame(width: 18).fixedSize().help("More quick actions")
                 Button { model.dashboard = false } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
@@ -71,8 +77,8 @@ struct CompanionBubbleView: View {
     private func reminder(_ message: String) -> some View {
         VStack(spacing: 10) {
             if let reminder = model.currentReminder {
-                Label("A LITTLE MOMENT FOR YOU", systemImage: reminder.kind.symbol)
-                    .font(.system(size: 9, weight: .bold, design: .rounded)).tracking(0.5)
+                Label(reminder.due.formatted(date: .omitted, time: .shortened), systemImage: reminder.kind.symbol)
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(model.preferences.accent.color)
             }
             Text(message).font(.system(size: model.currentReminder == nil ? 13 : 15, weight: .semibold, design: .rounded))
@@ -80,8 +86,8 @@ struct CompanionBubbleView: View {
             if model.currentReminder != nil {
                 if model.waitingCount > 1 { Text("\(model.waitingCount - 1) more waiting").font(.system(size: 10)).foregroundStyle(.secondary) }
                 HStack(spacing: 8) {
-                    Button("Done ♡") { model.finishReminder() }.buttonStyle(.borderedProminent)
-                    Button("Snooze \(model.preferences.snoozeMinutes) min") { model.snoozeReminder() }.buttonStyle(.bordered)
+                    Button("Done ♡") { model.finishReminder() }.buttonStyle(SoftButton(fill: model.preferences.accent.color, ink: .white, prominent: true))
+                    Button("Snooze \(model.preferences.snoozeMinutes) min") { model.snoozeReminder() }.buttonStyle(SoftButton())
                 }.font(.system(size: 11)).controlSize(.small)
                 Button("Dismiss") { model.finishReminder(celebrate: false) }.buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.secondary)
             }

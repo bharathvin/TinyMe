@@ -16,5 +16,10 @@ public struct WanderPlan {
         let t = min(1, max(0, date.timeIntervalSince(started) / duration))
         return startX + (targetX - startX) * t * t * (3 - 2 * t)
     }
+    /// Drive the foot cycle from travel, including the ease-in and ease-out.
+    public func stridePhase(at date: Date, scale: Double) -> Double {
+        let stride = 40 * min(1.4, max(0.65, scale))
+        return (abs(position(at: date) - startX) / stride).truncatingRemainder(dividingBy: 1)
+    }
     public func isFinished(at date: Date) -> Bool { date.timeIntervalSince(started) >= duration }
 }

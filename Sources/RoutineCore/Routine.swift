@@ -111,10 +111,40 @@ public struct RoutineState: Codable, Equatable {
     }
 
     public mutating func snoozeFirst(now: Date, minutes: Double = 10) {
-        guard !pending.isEmpty else { return }
-        var moment = pending.removeFirst()
+        guard let first = pending.first else { return }
+        snooze(first.id, now: now, minutes: minutes)
+    }
+
+    /// A clock change should never surface a future alert. Keep older items in the inbox.
+    public func isCurrent(_ moment: ReminderMoment) -> Bool {
+        (0..<3600).contains(lastCheck.timeIntervalSince(moment.due))
+    }
+
+    public var onDesktop: ReminderMoment? { pending.last(where: isCurrent) }
+
+    /// Scheduled items have minute precision, but snoozes and expiry can fall between minutes.
+    public func needsEvaluation(at now: Date) -> Bool {
+        if now < lastCheck || floor(now.timeIntervalSinceReferenceDate / 60) != floor(lastCheck.timeIntervalSinceReferenceDate / 60) { return true }
+        if snoozed.contains(where: { $0.due <= now }) { return true }
+        return pending.contains {
+            ($0.due > lastCheck && $0.due <= now) || (isCurrent($0) && now.timeIntervalSince($0.due) >= 3600)
+        }
+    }
+
+    public mutating func snooze(_ id: UUID, now: Date, minutes: Double) {
+        guard let index = pending.firstIndex(where: { $0.id == id }) else { return }
+        var moment = pending.remove(at: index)
         moment.due = now.addingTimeInterval(minutes * 60)
         snoozed.append(moment)
+    }
+
+    public func upcoming(after date: Date, waterDue: Date? = nil, calendar: Calendar = .current) -> (title: String, kind: ReminderKind, due: Date)? {
+        var options = snoozed.filter { $0.due > date }.map { ($0.title, $0.kind, $0.due) }
+        if let waterDue, waterDue > date { options.append(("Drink water", .water, waterDue)) }
+        for item in reminders {
+            if let due = item.nextDate(after: date, calendar: calendar) { options.append((item.title, item.kind, due)) }
+        }
+        return options.min { $0.2 < $1.2 }
     }
 
     public mutating func remove(_ id: UUID) {

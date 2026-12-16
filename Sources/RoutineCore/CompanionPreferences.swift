@@ -28,9 +28,13 @@ public struct CompanionPreferences: Codable, Equatable {
     public var greeting = "Hey 👋"
     public var pickup = "Eep! ✧"
     public var interactionSounds = true
+    public var soundStyle = SoundStyle.mochi
+    public var reminderChime = true
+    public var hoverGiggles = true
     public var sleepSounds = true
     public var dropReactions = true
     public var greetingSound = false
+    public var chirpGreeting = false
     public var volume = 0.35
     public var customSoundPath: String?
     public var muteDuringFocus = true
@@ -64,6 +68,7 @@ public struct CompanionPreferences: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
+        case soundStyle, reminderChime, hoverGiggles, chirpGreeting
         case nickname, characterScale, opacity, wandering, walkLength, playfulMoments, petting, friendship, friendPet, sharedPlay, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
         case interactionSounds, sleepSounds, dropReactions, greetingSound, volume, customSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
         case keepAbove, allDesktops, showName, accent
@@ -71,6 +76,9 @@ public struct CompanionPreferences: Codable, Equatable {
     public init(from decoder: Decoder) throws {
         self.init()
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        soundStyle = SoundStyle(rawValue: try c.decodeIfPresent(String.self, forKey: .soundStyle) ?? "") ?? .mochi
+        reminderChime = try c.decodeIfPresent(Bool.self, forKey: .reminderChime) ?? reminderChime
+        hoverGiggles = try c.decodeIfPresent(Bool.self, forKey: .hoverGiggles) ?? hoverGiggles
         nickname = try c.decodeIfPresent(String.self, forKey: .nickname) ?? nickname
         characterScale = try c.decodeIfPresent(Double.self, forKey: .characterScale) ?? characterScale
         opacity = try c.decodeIfPresent(Double.self, forKey: .opacity) ?? opacity
@@ -89,6 +97,7 @@ public struct CompanionPreferences: Codable, Equatable {
         interactionSounds = try c.decodeIfPresent(Bool.self, forKey: .interactionSounds) ?? interactionSounds
         sleepSounds = try c.decodeIfPresent(Bool.self, forKey: .sleepSounds) ?? sleepSounds
         dropReactions = try c.decodeIfPresent(Bool.self, forKey: .dropReactions) ?? dropReactions
+        chirpGreeting = try c.decodeIfPresent(Bool.self, forKey: .chirpGreeting) ?? chirpGreeting
         greetingSound = try c.decodeIfPresent(Bool.self, forKey: .greetingSound) ?? greetingSound
         volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? volume
         customSoundPath = try c.decodeIfPresent(String.self, forKey: .customSoundPath)
