@@ -7,7 +7,7 @@ Use the heart in the Mac menu bar to open **My companions** or **Settings**. Whe
 - **Click** for a happy hello. A little knee dip leads into a hop, a high double wave and a soft return to the desktop. The raised leg is part of the new six-pose artwork. Older imported characters keep the poses in their own packs.
 - **Hover for one second** for a continuous giggle with floating hearts. Move away to stop. Two soft laughs alternate every 2.4 seconds at 65% of the selected volume. Turn off **Sounds → Hover giggles** to keep just the animation.
 - **Rub** the pointer gently back and forth for a playful reaction. **Reactions → Gentle pats** controls this gesture.
-- **Drag and release** to pick up and drop your companion. A drop from halfway up the display lands gently. Only a release higher than both 55% of the usable display height and 200 points triggers tears. The height at release counts.
+- **Drag and release** to pick up and drop your companion. The new pickup poses show a curious upward glance, tucked paws or hands and a blink as the feet swing through center. A drop from halfway up the display lands gently. Only a release higher than both 55% of the usable display height and 200 points triggers tears. The height at release counts.
 - **Right-click** for reminders, Studio, settings, focus and quick actions. A separate window holds the bubble so it can move without shifting the character.
 - In **My companions**, try a gesture, click the garden or use the moon to switch scenery. Previewing a moment leaves your real reminders and timers alone.
 
@@ -27,11 +27,11 @@ The **Quick pause** button in the sidebar pauses walks and sounds for 30 minutes
 
 ## Sounds and greetings
 
-**Mochi** has soft coos, **Dewdrop** has bubbly pops, and **Music box** plays little bells. The app synthesizes these on the Mac. Previews respect volume, quiet time and focus muting. **Tiny sound effects** is the main switch for reactions, reminder chimes and bedtime. Sleep has a single hum with a one-minute cooldown across both companions.
+**Mochi** has airy coos, **Dewdrop** has bubbly pops, and **Music box** plays little bells. The Mac creates the sounds offline using pitch glides, filtered air and short echoes. The app uses four [pet calls](audio-credits.md) and no speech engine. Previews respect volume, quiet time and focus muting. **Tiny sound effects** is the main switch for reactions, reminder chimes and bedtime. Sleep has a single hum with a one-minute cooldown across both companions.
 
-**Greeting on click** is a separate switch. Personal characters can say “Hey!” with the Mac’s English voice or make a tiny chirp. Each built-in pet has its own call. A greeting only sounds when you click or explicitly preview it. Quiet time and focus muting apply here too.
+**Greeting on click** has its own switch. A person gives a rising **Woo-ee** in time with the hop. You can also choose **Pip-pip** for two little puffs or **Trill** for a tumbling melody. Click a tune to preview it or press **Play** to hear it again. Pets keep their own calls, even in Together mode. Changing the personal greeting or effect style leaves those calls alone. A greeting only sounds when you click or explicitly preview it. Quiet time and focus muting apply here too.
 
-**Choose sound…** copies a personal MP3, WAV, M4A, AIFF or CAF clip into TinyMe’s Application Support folder. The limit is 3 MB and 10 seconds. **Use default** switches back while keeping your original file.
+**Choose sound…** copies a personal MP3, WAV, M4A, AIFF or CAF clip into TinyMe’s Application Support folder. The app remembers separate recordings for people and pets. The limit is 3 MB and 10 seconds. **Use default** switches back while keeping your original file.
 
 ## Reminders
 

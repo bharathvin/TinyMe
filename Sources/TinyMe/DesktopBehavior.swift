@@ -5,28 +5,8 @@ import RoutineCore
 import UniformTypeIdentifiers
 
 @MainActor
-final class GreetingVoice {
-    private let speaker = AVSpeechSynthesizer()
-    private var lastSpoken = Date.distantPast
-    private var player: AVAudioPlayer?
-    func stop() {
-        if speaker.isSpeaking { speaker.stopSpeaking(at: .immediate) }
-        player?.stop()
-        player = nil
-    }
-    func sayHey(preview: Bool = false, volume: Double = 0.35, clip: String? = nil) {
-        guard preview || (!speaker.isSpeaking && player?.isPlaying != true && Date().timeIntervalSince(lastSpoken) > 1.5) else { return }
-        if preview { speaker.stopSpeaking(at: .immediate); player?.stop() }
-        if let clip, let custom = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: clip)) {
-            custom.volume = Float(volume); player = custom; custom.play(); lastSpoken = Date(); return
-        }
-        let utterance = AVSpeechUtterance(string: "Hey!")
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
-        utterance.rate = 0.48; utterance.pitchMultiplier = 1.31; utterance.volume = Float(volume * 0.82)
-        speaker.speak(utterance)
-        lastSpoken = Date()
-    }
-    func chooseClip() throws -> String? {
+enum GreetingVoice {
+    static func chooseClip() throws -> String? {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.audio]
         panel.message = "Choose a short greeting: MP3, WAV, M4A, AIFF or CAF, up to 3 MB and 10 seconds."
         guard panel.runModal() == .OK, let source = panel.url else { return nil }

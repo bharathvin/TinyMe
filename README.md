@@ -4,7 +4,7 @@ A little you, living on your desktop. A native macOS companion built with SwiftU
 
 ## Meet your companion
 
-Open the menu bar heart and select **My companions**. Click **Say hi**, **Giggle**, **Stroll**, **Focus** or **Sleep** to try the animations in a garden with drifting petals and moonlit fireflies. The **Up next** card shows the next scheduled reminder, snooze or water timer.
+A new Mac user starts with Apricot, the pixel kitten. Open the menu bar heart and select **My companions**. Click **Say hi**, **Giggle**, **Stroll**, **Focus** or **Sleep** to try the animations in a garden with drifting petals and moonlit fireflies. The **Up next** card shows the next scheduled reminder, snooze or water timer.
 
 - Click the desktop companion for a cheerful hop and wave. Hover for one second for giggles and drifting hearts. Right-click for quick actions. Drag and release for a gentle landing or, after a higher drop, a brief teary reaction.
 - **Discover** lets you meet Apricot the cat, Pippin the dog, Clover the bunny and Juniper the fox. Save favorites, preview twelve moments and bring a pet home. Your personal character stays saved when you select a pet.
@@ -15,7 +15,7 @@ Open the menu bar heart and select **My companions**. Click **Say hi**, **Giggle
 
 ## Settings
 
-Open **Settings** from the menu bar heart, the right-click menu or Command-comma. Choose Appearance, Movement, Reactions, Sounds, Together, Quiet time or Desktop in the sidebar. **Sounds** offers Mochi, Dewdrop and Music box, plus separate controls for effects and greetings. The audio is synthesized on your Mac. See the [settings guide](docs/settings.md) for all controls, including quiet hours and Reduce Motion.
+Open **Settings** from the menu bar heart, the right-click menu or Command-comma. Choose Appearance, Movement, Reactions, Sounds, Together, Quiet time or Desktop in the sidebar. **Sounds** offers Mochi, Dewdrop and Music box, plus separate controls for effects and greetings. Try Woo-ee, Pip-pip and Trill for short wordless greetings. The app makes these little sounds offline. The [four pet calls](docs/audio-credits.md) stay the same when you change your character’s greeting. See the [settings guide](docs/settings.md) for all controls, including quiet hours and Reduce Motion.
 
 ## Requirements
 
@@ -27,7 +27,7 @@ Open `Package.swift` with Xcode. Choose the TinyMe executable and My Mac, then R
 
 ## Build a local app
 
-Run `bash scripts/build-app.sh` in this folder. Open `build/TinyMe.app` in Finder. The script also creates a verified local archive at `build/TinyMe-macOS.zip`. These builds use an ad hoc signature for local development. Public distribution still needs signing and notarization.
+Run `bash scripts/build-app.sh` in this folder. Open `build/TinyMe.app` in Finder. The script also creates a verified local archive at `build/TinyMe-macOS.zip`. The build checks the app and ZIP against a list of reviewed public files. Photos, Studio drafts, personal packs, private clips and preferences stay outside both. The four pet calls are the only bundled audio clips. Personal greetings and effects are rendered locally. These builds use an ad hoc signature for local development. Public distribution still needs signing and notarization.
 
 ## Current limits
 
@@ -56,7 +56,7 @@ Personal schedules live in macOS UserDefaults, not in this repository. Optional 
 
 ## Automated checks
 
-Run `swift test` and `swift scripts/check-studio-assets.swift`. Checks cover greeting choreography, motion bounds, sound decoding and volume headroom, all bundled illustration and sprite grids, repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, invalid frame paths/grids, bounded wandering, settings migration, quiet hours across midnight, subject/style propagation to all actions, person accessories, animal prompts, recipe persistence, mocked OpenAI requests, reference edits, API errors, cancellation, no automatic paid retries, popup placement at screen edges and across negative monitor coordinates, gentle idle cadence, interaction/wake cooldowns, disabled behaviors, long and nearby roaming bounds, edge-aware destinations, high-drop trajectories, preference migration, click-only greetings, fetch completion, cancellation and bounded fast throws.
+Run `swift test` and `swift scripts/check-studio-assets.swift`. To verify an existing build, run `python3 scripts/check-public-bundle.py build/TinyMe.app build/TinyMe-macOS.zip`. Review any new public art before adding its SHA-256 digest to `scripts/public-resources.sha256`. Checks cover greeting choreography, motion bounds, sound decoding and volume headroom, all bundled illustration and sprite grids, repeat weekdays, exactly-once delivery after persistence, snooze boundaries, newly edited and disabled schedules, bounded wake catch-up, daylight-saving gaps/repeats, deleting queued reminders, sprite atlas coordinates, invalid frame paths/grids, bounded wandering, settings migration, quiet hours across midnight, subject/style propagation to all actions, person accessories, animal prompts, recipe persistence, mocked OpenAI requests, reference edits, API errors, cancellation, no automatic paid retries, popup placement at screen edges and across negative monitor coordinates, gentle idle cadence, interaction/wake cooldowns, disabled behaviors, long and nearby roaming bounds, edge-aware destinations, high-drop trajectories, preference migration, click-only greetings, fetch completion, cancellation and bounded fast throws.
 
 ## Next milestones
 

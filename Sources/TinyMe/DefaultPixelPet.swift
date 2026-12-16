@@ -37,7 +37,8 @@ import RoutineCore
         case "teary": index = min(5, Int(time * 2.2))
         case "sleep": index = Int(time * 1.7) % 6
         case "walk-left", "walk-right": index = stridePhase.map { min(5, Int($0 * 6)) } ?? (Int(time * 7) % 6)
-        case "giggle", "happy", "dragged": index = Int(time * 4) % 6
+        case "dragged": index = PickupMotion(elapsed: time).frame
+        case "giggle", "happy": index = Int(time * 4) % 6
         default:
             let phase = time.truncatingRemainder(dividingBy: 5)
             index = phase < 3.5 ? 0 : min(5, Int((phase - 3.5) * 4))
@@ -71,13 +72,15 @@ import RoutineCore
     var body: some View {
         ZStack {
             let hello = pose == "wave" ? GreetingMotion(elapsed: playbackTime, still: reduced || time == 0) : nil
+            let held = pose == "dragged" ? PickupMotion(elapsed: playbackTime, still: reduced || time == 0) : nil
             let action = hello?.resting == true ? "idle" : pose
-            if let image = PixelPetFrames.shared.image(neighbor: neighbor ?? (dog ? .dog : .cat), time: playbackTime, activity: action, greeting: hello, stridePhase: stridePhase) {
+            if let image = PixelPetFrames.shared.image(neighbor: neighbor ?? (dog ? .dog : .cat), time: reduced ? 0 : playbackTime, activity: action, greeting: hello, stridePhase: stridePhase) {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 280, height: 250)
                     .scaleEffect(x: activity == "walk-left" ? -1 : 1, y: 1)
                     .rotationEffect(.degrees(activity == "curious" ? sin(time * 2) * 5 : activity == "giggle" && time != 0 ? sin(time * 10) * 1.3 : 0))
                     .rotationEffect(.degrees(hello?.tilt ?? 0), anchor: .bottom)
-                    .offset(y: hello != nil ? -(hello?.lift ?? 0) * 0.72 : sleeping ? PixelPetFrames.shared.bedOffset(neighbor: neighbor ?? (dog ? .dog : .cat)) : cheerful ? -abs(sin(time * 5)) * 5 : sin(time * 1.8) * 0.7)
+                    .rotationEffect(.degrees(held?.tilt ?? 0), anchor: .top)
+                    .offset(y: held?.drop ?? (hello != nil ? -(hello?.lift ?? 0) * 0.72 : sleeping ? PixelPetFrames.shared.bedOffset(neighbor: neighbor ?? (dog ? .dog : .cat)) : cheerful ? -abs(sin(time * 5)) * 5 : sin(time * 1.8) * 0.7))
                 if sleeping {
                     SleepyZzz(time: time, still: reduced || time == 0)
                 }

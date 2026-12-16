@@ -37,11 +37,12 @@ struct InteractionEffects: View {
             } else if activity == "dragged" {
                 ForEach(0..<3) { index in
                     let angle = Double(index) * 32 + 15
-                    let size = still ? 1 : 1 + sin(age * 7) * 0.1
+                    let reaction = PickupMotion(elapsed: age, still: still)
                     Capsule().fill(index == 1 ? Color.orange : Color(red: 1, green: 0.78, blue: 0.39))
                         .frame(width: 5, height: index == 1 ? 15 : 9)
                         .overlay(Capsule().stroke(.white, lineWidth: 1.3))
-                        .scaleEffect(size).rotationEffect(.degrees(angle))
+                        .scaleEffect(0.75 + reaction.surprise * 0.25).rotationEffect(.degrees(angle))
+                        .opacity(reaction.surprise)
                         .offset(x: 46 + sin(angle * .pi / 180) * 28, y: -54 - cos(angle * .pi / 180) * 28)
                 }
             } else if activity == "landing" && age < 0.54 && !still {

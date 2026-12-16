@@ -7,6 +7,8 @@ final class StudioRecipeTests: XCTestCase {
             for style in CharacterStyle.allCases {
                 var recipe = StudioRecipe(); recipe.subject = subject; recipe.style = style
                 XCTAssertTrue(recipe.portraitPrompt.contains(style.direction))
+                XCTAssertTrue(recipe.actionPrompt(.dragged).contains("held in the air throughout"))
+                XCTAssertFalse(recipe.actionPrompt(.dragged).contains("gentle recovery"))
                 for action in CharacterAction.allCases {
                     XCTAssertTrue(recipe.actionPrompt(action).contains(style.direction))
                     XCTAssertTrue(recipe.actionPrompt(action).contains(action.direction))

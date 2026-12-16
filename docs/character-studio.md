@@ -49,7 +49,7 @@ Run `swift test` for the 62 routine, movement, preference, studio-recipe and moc
 
 New packs now include a seventeenth action, **Little tears**, with a brief pout and recovery. Existing 16-action packs remain compatible: TinyMe uses the pickup expression plus lightweight tear accents when no teary sheet is present. The original reviewed artwork is preserved.
 
-Built-in cats and dogs now have dedicated six-frame startled pickup and happy petting sheets, alongside idle and walking. These use the same original pet identities. Personalized packs use their existing dragged/happy actions; new pickup generation stays startled throughout all six frames.
+All four built-in pets have six pickup poses with a soft upward gaze, hands or paws tucked close and one centered blink. New Studio packs use the same pickup directions. Applying a portrait or a pack saves its subject so cats and dogs can make their own calls. A new user starts with Apricot. Only that user’s applied artwork can replace the pet on their desktop.
 
 Cry sheets now contain coordinated sad eyebrows, watery eyes, a sob, a cheek wipe and a relieved smile. Built-in pets play the six frames once at 2.2 fps. Imported/generated packs with a teary action use their own artwork without extra tear overlays; old packs retain the fallback. The reviewed personal pack gained only a private teary action, with its prior manifest backed up locally. Public pet sheets and prompts are bundled; personal art stays outside Git.
 

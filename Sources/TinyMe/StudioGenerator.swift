@@ -205,7 +205,7 @@ import RoutineCore
                 }
                 let pack = CharacterPack(name: "\(recipe.style.title) · TinyMe", framesPerSecond: 4,
                     animationFrameRates: ["sleep": 2, "read": 2, "giggle": 5, "walk-right": 6, "walk-left": 6],
-                    oneShotAnimations: ["happy", "landing", "curious", "teary"], animations: animations)
+                    oneShotAnimations: ["happy", "landing", "curious", "teary"], animations: animations, subject: recipe.subject)
                 try JSONEncoder().encode(pack).write(to: directory.appendingPathComponent("character.json"))
                 try JSONEncoder().encode(recipe).write(to: directory.appendingPathComponent("recipe.json"))
                 packURL = directory; packEngineName = engine.title; try rememberDraft()

@@ -33,10 +33,16 @@ public struct CompanionPreferences: Codable, Equatable {
     public var hoverGiggles = true
     public var sleepSounds = true
     public var dropReactions = true
-    public var greetingSound = false
-    public var chirpGreeting = false
+    public var greetingSound = true
+    public var greetingTune = GreetingTune.signature
     public var volume = 0.35
     public var customSoundPath: String?
+    public var petSoundPath: String?
+
+    public func greetingClip(for pet: BuiltinNeighbor?) -> String? {
+        pet == nil ? customSoundPath : petSoundPath
+    }
+
     public var muteDuringFocus = true
     public var quietHours = false
     public var quietStart = 22 * 60
@@ -68,11 +74,12 @@ public struct CompanionPreferences: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case soundStyle, reminderChime, hoverGiggles, chirpGreeting
+        case soundStyle, reminderChime, hoverGiggles, greetingTune
         case nickname, characterScale, opacity, wandering, walkLength, playfulMoments, petting, friendship, friendPet, sharedPlay, walkSpeed, reduceMotion, idleBubbles, greeting, pickup
-        case interactionSounds, sleepSounds, dropReactions, greetingSound, volume, customSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
+        case interactionSounds, sleepSounds, dropReactions, greetingSound, volume, customSoundPath, petSoundPath, muteDuringFocus, quietHours, quietStart, quietEnd, snoozeMinutes
         case keepAbove, allDesktops, showName, accent
     }
+    private enum LegacyKey: String, CodingKey { case chirpGreeting }
     public init(from decoder: Decoder) throws {
         self.init()
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -97,10 +104,13 @@ public struct CompanionPreferences: Codable, Equatable {
         interactionSounds = try c.decodeIfPresent(Bool.self, forKey: .interactionSounds) ?? interactionSounds
         sleepSounds = try c.decodeIfPresent(Bool.self, forKey: .sleepSounds) ?? sleepSounds
         dropReactions = try c.decodeIfPresent(Bool.self, forKey: .dropReactions) ?? dropReactions
-        chirpGreeting = try c.decodeIfPresent(Bool.self, forKey: .chirpGreeting) ?? chirpGreeting
+        let old = try decoder.container(keyedBy: LegacyKey.self)
+        let legacyChirp = try old.decodeIfPresent(Bool.self, forKey: .chirpGreeting) ?? false
+        greetingTune = GreetingTune(rawValue: try c.decodeIfPresent(String.self, forKey: .greetingTune) ?? "") ?? (legacyChirp ? .pip : .signature)
         greetingSound = try c.decodeIfPresent(Bool.self, forKey: .greetingSound) ?? greetingSound
         volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? volume
         customSoundPath = try c.decodeIfPresent(String.self, forKey: .customSoundPath)
+        petSoundPath = try c.decodeIfPresent(String.self, forKey: .petSoundPath)
         muteDuringFocus = try c.decodeIfPresent(Bool.self, forKey: .muteDuringFocus) ?? muteDuringFocus
         quietHours = try c.decodeIfPresent(Bool.self, forKey: .quietHours) ?? quietHours
         quietStart = try c.decodeIfPresent(Int.self, forKey: .quietStart) ?? quietStart

@@ -497,7 +497,7 @@ struct CharacterStudio: View {
     private func applyCreation() {
         do {
             if let pack = generator.packURL { try library.installPack(pack) }
-            else if let portrait = generator.draftURL { try library.installPortrait(portrait, name: "\(generator.recipe?.style.title ?? "My character") · TinyMe") }
+            else if let portrait = generator.draftURL { try library.installPortrait(portrait, name: "\(generator.recipe?.style.title ?? "My character") · TinyMe", subject: generator.recipe?.subject ?? .person) }
             applied = true
         } catch { library.error = error.localizedDescription }
     }

@@ -7,6 +7,7 @@ A character pack is a local folder with `character.json` and transparent PNG ima
 ```json
 {
   "name": "My companion",
+  "subject": "Little cat",
   "framesPerSecond": 4,
   "animationFrameRates": { "idle": 6, "work": 4, "sleep": 2 },
   "animations": {
@@ -17,13 +18,17 @@ A character pack is a local folder with `character.json` and transparent PNG ima
 }
 ```
 
-This abbreviated example loads three action types. A complete personalized pack provides all 17: `idle`, `wave`, `water`, `meal`, `stretch`, `exercise`, `read`, `work`, `sleep`, `celebrate`, `happy`, `curious`, `dragged`, `landing`, `teary`, `walk-right`, `walk-left`. The `focus` activity maps to `work`. Unprovided activity types use `idle`.
+This abbreviated example loads three action types. A complete personalized pack has 18 actions including `idle`, `wave`, `water`, `meal`, `stretch`, `exercise`, `read`, `work`, `sleep`, `celebrate`, `happy`, `giggle`, `curious`, `dragged`, `landing`, `teary`, `walk-right`, `walk-left`. The `focus` activity maps to `work`. Unprovided activity types use `idle`.
 
 A frame address is either a plain PNG filename or `filename.png#column,row,columns,rows`. Coordinates start at the top-left, with zero-based column/row indices. A 1536×1024 sheet divided into three columns and two rows yields six 512×512 frames. The renderer extracts tiles in memory; source artwork stays intact.
 
 All decoded frames must have matching dimensions and alpha channels. Images must be at most 2048×2048 and 8 MB each, with at most 32 million total source pixels, 180 unique frame addresses, and 60 playback entries per action. Frame rates are 1–30. Nested paths, absolute paths and symlinks outside the chosen pack are rejected. Only referenced images and the manifest are copied into app storage. Check transparency visually: an alpha channel alone does not prove that a background is clear.
 
 Repeat a frame address to hold a pose, such as keeping the open-eyed idle frame for several seconds before a short blink. Use slower playback for reading, stretching, meals and sleep. Every activity change restarts its animation. Optional `oneShotAnimations` lists actions that play once and hold their last frame, such as happy, curious and landing. Character Studio has a Replay expression button. Wandering requires both walk directions in an imported pack, so an older pack does not slide its idle pose across the desktop. Reduced Motion uses a still frame.
+
+The optional `subject` field selects the default greeting. Use `My photo`, `Little cat` or `Little dog`. Packs without this field keep the wordless personal greeting.
+
+For a six-frame `dragged` sheet, draw the poses in reading order. Start centered, swing the feet a little left and then farther left, blink at center, then swing a little right and farther right. The app handles the return swing, the blink timing and the gentle settling motion. Keep the top of the head stable and the hands or paws close to the chin. A still preview uses the centered open-eyed pose.
 
 ## Identity and expression
 

@@ -37,12 +37,52 @@ final class CompanionSoundTests: XCTestCase {
         var prefs = try JSONDecoder().decode(CompanionPreferences.self, from: old)
         XCTAssertEqual(prefs.soundStyle, .mochi)
         XCTAssertEqual(prefs.volume, 0.2)
-        XCTAssertFalse(prefs.interactionSounds || prefs.greetingSound || prefs.chirpGreeting)
+        XCTAssertFalse(prefs.interactionSounds || prefs.greetingSound)
+        XCTAssertEqual(prefs.greetingTune, .signature)
         XCTAssertTrue(prefs.hoverGiggles && prefs.reminderChime)
-        prefs.chirpGreeting = true
+        prefs.greetingTune = .trill
         prefs.hoverGiggles = false
         prefs.reminderChime = false
         prefs.soundStyle = .musicBox
         XCTAssertEqual(try JSONDecoder().decode(CompanionPreferences.self, from: JSONEncoder().encode(prefs)), prefs)
+    }
+
+    func testWordlessGreetingLevelsAndCleanAttacks() {
+        for style in SoundStyle.allCases {
+            for sound in CompanionSound.allCases where sound.isGreeting {
+                let samples = sound.samples(style: style).map { Double($0) }
+                let rms = sqrt(samples.reduce(0) { $0 + $1 * $1 } / Double(samples.count))
+                let peak = samples.reduce(0) { max($0, abs($1)) }
+                let label = "\(style) \(sound)"
+                XCTAssertTrue((900...2400).contains(rms), label)
+                XCTAssertLessThanOrEqual(peak, 14000, label)
+                XCTAssertLessThan(samples.prefix(32).map(abs).max() ?? .infinity, 3800, label)
+                XCTAssertLessThan(samples.count, CompanionSound.rate, label)
+            }
+        }
+    }
+
+    func testGreetingMelodiesAndOldChirpOption() throws {
+        let old = try JSONDecoder().decode(CompanionPreferences.self, from: Data(#"{"chirpGreeting":true}"#.utf8))
+        XCTAssertEqual(old.greetingTune, .pip)
+        XCTAssertEqual(GreetingTune.signature.cue(for: nil), .hello)
+        for pet in BuiltinNeighbor.allCases {
+            for tune in GreetingTune.allCases {
+                XCTAssertEqual(tune.cue(for: pet), .greeting(for: pet))
+            }
+        }
+        XCTAssertEqual(GreetingTune.pip.cue(for: nil), .pip)
+        XCTAssertEqual(GreetingTune.trill.cue(for: nil), .trill)
+        XCTAssertEqual(Set(GreetingTune.allCases.map { $0.cue(for: nil) }).count, 3)
+    }
+
+    func testPersonalSoundNeverOverridesPetCalls() throws {
+        var prefs = CompanionPreferences()
+        prefs.customSoundPath = "my-hello.wav"
+        XCTAssertNil(prefs.greetingClip(for: .cat))
+        prefs.petSoundPath = "pet-chirp.wav"
+        let saved = try JSONDecoder().decode(CompanionPreferences.self, from: JSONEncoder().encode(prefs))
+        XCTAssertEqual(saved.greetingClip(for: .fox), "pet-chirp.wav")
+        XCTAssertEqual(saved.greetingClip(for: nil), "my-hello.wav")
     }
 }

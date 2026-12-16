@@ -9,33 +9,49 @@ struct CharacterPack: Codable {
     var animationFrameRates: [String: Double]?
     var oneShotAnimations: [String]?
     var animations: [String: [String]]
+    var subject: StudioSubject?
 }
 
 @MainActor
 final class CharacterLibrary: ObservableObject {
+    @Published private(set) var subject: StudioSubject = .person
     @Published var reference: NSImage?
     @Published var frames: [String: [NSImage]] = [:]
     @Published var name = "Your little you"
     @Published var error: String?
-    @Published var enabled = UserDefaults.standard.bool(forKey: "customCharacterEnabled") {
-        didSet { UserDefaults.standard.set(enabled, forKey: "customCharacterEnabled") }
+    @Published var enabled: Bool {
+        didSet { defaults.set(enabled, forKey: "customCharacterEnabled") }
     }
-    var hasArtwork: Bool { enabled && !(frames["idle"] ?? []).isEmpty }
+    var hasArtwork: Bool { enabled && hasSavedArtwork }
+    /// Read only this user's saved choice. A missing or invalid pack falls back to a built-in pet.
+    var activePet: BuiltinNeighbor? {
+        guard hasArtwork else { return BuiltinNeighbor.saved(defaults.string(forKey: "defaultPet") ?? "") }
+        switch subject {
+        case .cat: return .cat
+        case .dog: return .dog
+        case .person: return nil
+        }
+    }
     var hasSavedArtwork: Bool { !(frames["idle"] ?? []).isEmpty }
     var missingActions: [CharacterAction] { CharacterAction.allCases.filter { frames[$0.rawValue] == nil } }
     private let files = FileManager.default
     private var speed: Double = 8
     private var speeds: [String: Double] = [:]
     private var oneShots: Set<String> = []
-    var root: URL {
-        files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("TinyMe/Character", isDirectory: true)
-    }
+    private let defaults: UserDefaults
+    let root: URL
 
-    init(loadSaved: Bool = true) { if loadSaved { load() } }
+    init(loadSaved: Bool = true, defaults: UserDefaults = .standard, root: URL? = nil) {
+        self.defaults = defaults
+        self.root = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("TinyMe/Character", isDirectory: true)
+        enabled = loadSaved && defaults.bool(forKey: "customCharacterEnabled")
+        if loadSaved { load() }
+    }
 
     func previewPack(_ url: URL) throws {
         let (manifest, images) = try readPack(url)
+        subject = manifest.subject ?? .person
         frames = images; name = manifest.name; speed = manifest.framesPerSecond
         speeds = manifest.animationFrameRates ?? [:]; oneShots = Set(manifest.oneShotAnimations ?? [])
     }
@@ -44,11 +60,13 @@ final class CharacterLibrary: ObservableObject {
         reference = NSImage(contentsOf: root.appendingPathComponent("reference.png"))
         if let image = NSImage(contentsOf: root.appendingPathComponent("portrait.png")) {
             frames = ["idle": [image]]
-            name = UserDefaults.standard.string(forKey: "characterName") ?? "Your little you"
-            if UserDefaults.standard.string(forKey: "characterFormat") == "portrait" { return }
+            subject = StudioSubject(rawValue: defaults.string(forKey: "characterSubject") ?? "") ?? .person
+            name = defaults.string(forKey: "characterName") ?? "Your little you"
+            if defaults.string(forKey: "characterFormat") == "portrait" { return }
         }
         let pack = root.appendingPathComponent("Pack", isDirectory: true)
         if let result = try? readPack(pack) {
+            subject = result.0.subject ?? .person
             name = result.0.name; speed = result.0.framesPerSecond; speeds = result.0.animationFrameRates ?? [:]; frames = result.1
             oneShots = Set(result.0.oneShotAnimations ?? [])
         }
@@ -70,8 +88,10 @@ final class CharacterLibrary: ObservableObject {
             return sequence[GiggleLoop.index(count: sequence.count, time: time,
                 frameRate: speeds[selected] ?? speed, usingHappyFallback: selected == "happy", still: still)]
         }
-        // The original personal pickup sheet ends in a smile; hold its startled section until release.
-        let count = selected == "dragged" && name == "My expressive TinyMe" ? min(3, sequence.count) : sequence.count
+        if activity == "dragged", selected == "dragged", sequence.count == 6 {
+            return sequence[PickupMotion(elapsed: time, still: still).frame]
+        }
+        let count = sequence.count
         let elapsedFrames = max(0, time) * (speeds[selected] ?? speed)
         let index = still ? (selected == "wave" ? min(2, count - 1) : 0) : (oneShots.contains(selected) ? min(count - 1, Int(elapsedFrames)) : Int(elapsedFrames.truncatingRemainder(dividingBy: Double(count))))
         return sequence[max(0, index)]
@@ -80,15 +100,17 @@ final class CharacterLibrary: ObservableObject {
     func chooseReference() { chooseImage(referencePhoto: true) }
     func chooseArtwork() { chooseImage(referencePhoto: false) }
 
-    func installPortrait(_ url: URL, name: String) throws {
+    func installPortrait(_ url: URL, name: String, subject: StudioSubject = .person) throws {
         let data = try Data(contentsOf: url)
         guard let bitmap = NSBitmapImageRep(data: data), bitmap.hasAlpha,
               let image = NSImage(data: data) else { throw ArtworkError.invalidImage }
         try files.createDirectory(at: root, withIntermediateDirectories: true)
         try data.write(to: root.appendingPathComponent("portrait.png"), options: .atomic)
         frames = ["idle": [image]]; speeds = [:]; oneShots = []; self.name = name
-        UserDefaults.standard.set(name, forKey: "characterName")
-        UserDefaults.standard.set("portrait", forKey: "characterFormat"); enabled = true
+        self.subject = subject
+        defaults.set(subject.rawValue, forKey: "characterSubject")
+        defaults.set(name, forKey: "characterName")
+        defaults.set("portrait", forKey: "characterFormat"); enabled = true
     }
 
     private func chooseImage(referencePhoto: Bool) {
@@ -112,8 +134,10 @@ final class CharacterLibrary: ObservableObject {
             } else {
                 try png.write(to: root.appendingPathComponent("portrait.png"), options: .atomic)
                 frames = ["idle": [image]]; name = "Your little you"; speeds = [:]; oneShots = []
-                UserDefaults.standard.set(name, forKey: "characterName")
-                UserDefaults.standard.set("portrait", forKey: "characterFormat")
+                subject = .person
+                defaults.set(subject.rawValue, forKey: "characterSubject")
+                defaults.set(name, forKey: "characterName")
+                defaults.set("portrait", forKey: "characterFormat")
                 enabled = true
             }
         } catch { self.error = error.localizedDescription }
@@ -141,9 +165,10 @@ final class CharacterLibrary: ObservableObject {
             if files.fileExists(atPath: destination.path) {
                 _ = try files.replaceItemAt(destination, withItemAt: staging)
             } else { try files.moveItem(at: staging, to: destination) }
+            subject = manifest.subject ?? .person
             name = manifest.name; speed = manifest.framesPerSecond; speeds = manifest.animationFrameRates ?? [:]; frames = loaded
             oneShots = Set(manifest.oneShotAnimations ?? [])
-            UserDefaults.standard.set("pack", forKey: "characterFormat")
+            defaults.set("pack", forKey: "characterFormat")
             enabled = true
     }
 
@@ -235,15 +260,17 @@ struct CustomCharacterView: View {
             let age = max(0, time - actionStarted)
             let hello = activity == "wave" ? GreetingMotion(elapsed: age, still: still) : nil
             let loft = hello?.lift ?? 0
+            let held = activity == "dragged" ? PickupMotion(elapsed: age, still: still) : nil
             if activity != "dragged" {
                 Ellipse().fill(.black.opacity(0.14 - loft * 0.004)).frame(width: 82 - loft, height: 8)
                     .blur(radius: 1.3).offset(y: 81)
             }
             if let image = library.image(for: activity, time: age, still: still, stridePhase: stridePhase) {
-                Image(nsImage: image).interpolation(library.name.contains("Pocket Pixels") || library.name == "My expressive TinyMe" ? .none : .high).resizable().scaledToFit()
+                Image(nsImage: image).interpolation(library.name.contains("Pocket Pixels") ? .none : .high).resizable().scaledToFit()
                     .frame(width: 170, height: 190)
                     .rotationEffect(.degrees(hello?.tilt ?? 0), anchor: UnitPoint(x: 0.55, y: 0.92))
-                    .offset(y: hello != nil ? -loft : still || activity == "sleep" ? 0 : sin(time * 1.8) * 0.8)
+                    .rotationEffect(.degrees(held?.tilt ?? 0), anchor: .top)
+                    .offset(y: held?.drop ?? (hello != nil ? -loft : still || activity == "sleep" ? 0 : sin(time * 1.8) * 0.8))
             }
         }.frame(width: 210, height: 205)
             .onChange(of: activity) { _ in actionStarted = Date().timeIntervalSinceReferenceDate }

@@ -181,9 +181,39 @@ struct CompanionSettingsView: View {
         }
     }
 
+    private var selectedClip: Binding<String?> {
+        library.activePet == nil ? $model.preferences.customSoundPath : $model.preferences.petSoundPath
+    }
+
     private var sounds: some View {
         Group {
             SoundShelf(model: model)
+            card("Hello") {
+                toggle("Greeting on click", "Your companion waves even when the sound is off.", $model.greetingSound)
+                if model.greetingSound {
+                    line
+                    if library.activePet == nil && selectedClip.wrappedValue == nil {
+                        row("Little tune", "Choose one to hear it.") {
+                            Picker("Little tune", selection: $model.preferences.greetingTune) {
+                                Text("Woo-ee").tag(GreetingTune.signature)
+                                Text("Pip-pip").tag(GreetingTune.pip)
+                                Text("Trill").tag(GreetingTune.trill)
+                            }.labelsHidden().pickerStyle(.segmented).frame(width: 253)
+                                .onChange(of: model.preferences.greetingTune) { _ in model.speakGreeting?(.preview) }
+                        }
+                        line
+                    }
+                    row(selectedClip.wrappedValue == nil ? (library.activePet == nil ? "Greeting sound" : "Pet call") : "Your sound",
+                        library.activePet == nil ? nil : "Saved separately from your character’s hello.") {
+                        Button { model.speakGreeting?(.preview) } label: { Label("Play", systemImage: "play.fill") }
+                            .disabled(!model.voiceAllowed || model.preferences.volume == 0)
+                        Button("Choose sound…") { model.chooseSound?() }
+                        if selectedClip.wrappedValue != nil {
+                            Button("Use default") { selectedClip.wrappedValue = nil }
+                        }
+                    }
+                }
+            }
             card("Effects") {
                 toggle("Tiny sound effects", "Pickups, landings and happy moments.", $model.preferences.interactionSounds)
                 if model.preferences.interactionSounds {
@@ -193,29 +223,6 @@ struct CompanionSettingsView: View {
                     toggle("Reminder chimes", "A nudge when it’s time and a jingle when you finish.", $model.preferences.reminderChime)
                     line
                     toggle("Sleepy sounds", "A short hum as your companion falls asleep.", $model.preferences.sleepSounds)
-                }
-            }
-            card("Voice") {
-                toggle("Greeting on click", "Your companion always waves when you click.", $model.greetingSound)
-                if model.greetingSound {
-                    line
-                    if library.hasArtwork && model.preferences.customSoundPath == nil {
-                        row("Greeting style") {
-                            Picker("Greeting style", selection: $model.preferences.chirpGreeting) {
-                                Text("Spoken hey").tag(false)
-                                Text("Tiny chirp").tag(true)
-                            }.labelsHidden().pickerStyle(.segmented).frame(width: 214)
-                        }
-                        line
-                    }
-                    row(model.preferences.customSoundPath == nil ? "Greeting sound" : "Personal recording") {
-                        Button("Play") { model.speakGreeting?(.preview) }
-                            .disabled(!model.voiceAllowed || model.preferences.volume == 0)
-                        Button("Choose sound…") { model.chooseSound?() }
-                        if model.preferences.customSoundPath != nil {
-                            Button("Use default") { model.preferences.customSoundPath = nil }
-                        }
-                    }
                 }
             }
         }

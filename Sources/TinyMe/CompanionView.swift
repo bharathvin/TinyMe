@@ -46,7 +46,7 @@ struct CompanionView: View {
                     }
                     .id(model.displayActivity == "wave" ? model.reactionStarted : .distantPast)
                     .scaleEffect(x: 1 + bounce * 0.09, y: 1 - bounce * 0.10, anchor: .bottom)
-                    .rotationEffect(.degrees(!still && model.isDragging ? sin(age * 7) * 3 : tickle * 3 + giggle * 1.2))
+                    .rotationEffect(.degrees(tickle * 3 + giggle * 1.2))
                     InteractionEffects(activity: model.displayActivity, age: still ? 0.3 : age, still: still,
                         fallbackTears: library.hasArtwork && library.frames["teary"] == nil)
                         .allowsHitTesting(false)

@@ -81,7 +81,7 @@ final class CompanionModel: ObservableObject {
     }
     var dragStarted: (() -> Void)?
     var dragFinished: (() -> Void)?
-    var interactionSound: ((InteractionSounds.Cue) -> Void)?
+    var interactionSound: ((CompanionSound) -> Void)?
     var previewSound: ((CompanionSound, SoundStyle) -> Void)?
     var hoverSound: ((Bool) -> Void)?
     @Published var isFalling = false
@@ -157,7 +157,7 @@ final class CompanionModel: ObservableObject {
             var initial = CompanionPreferences()
             initial.reduceMotion = UserDefaults.standard.bool(forKey: "reduceMotion")
             initial.wandering = UserDefaults.standard.object(forKey: "wandering") as? Bool ?? true
-            initial.greetingSound = UserDefaults.standard.bool(forKey: "greetingSound")
+            initial.greetingSound = UserDefaults.standard.object(forKey: "greetingSound") as? Bool ?? initial.greetingSound
             preferences = initial
         }
         quietUntil = UserDefaults.standard.object(forKey: "quietUntil") as? Date
@@ -388,7 +388,6 @@ final class CompanionModel: ObservableObject {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let model = CompanionModel()
     let character = CharacterLibrary()
-    let voice = GreetingVoice()
     let interactionAudio = InteractionSounds()
     let hoverAudio = InteractionSounds()
     let greetingAudio = InteractionSounds()
@@ -417,23 +416,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self, GreetingPolicy.allows(trigger, enabled: self.model.greetingSound, quiet: self.model.isQuiet,
                 focusMuted: self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else { return }
             let prefs = self.model.preferences
-            if prefs.customSoundPath == nil && (!self.character.hasArtwork || prefs.chirpGreeting) {
-                let pet = BuiltinNeighbor.saved(UserDefaults.standard.string(forKey: "defaultPet") ?? "cat")
-                let cue: CompanionSound = self.character.hasArtwork ? .hello : .greeting(for: pet)
-                self.greetingAudio.play(cue, volume: prefs.volume, style: prefs.soundStyle, preview: trigger == .preview)
-            } else {
-                self.voice.sayHey(preview: trigger == .preview, volume: prefs.volume, clip: prefs.customSoundPath)
-            }
+            let pet = self.character.activePet
+            let cue = prefs.greetingTune.cue(for: pet)
+            self.hoverAudio.stop()
+            self.greetingAudio.play(cue, volume: prefs.volume, style: prefs.soundStyle,
+                preview: trigger == .preview,
+                customClip: prefs.greetingClip(for: pet))
         }
         model.interactionSound = { [weak self] cue in
             guard let self, self.model.preferences.interactionSounds, !self.model.isQuiet,
                   !(self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else { return }
+            if cue == .pickup { self.hoverAudio.stop(); self.greetingAudio.stop() }
             self.interactionAudio.play(cue, volume: self.model.preferences.volume, style: self.model.preferences.soundStyle)
         }
         model.previewSound = { [weak self] sound, style in
             guard let self, !self.model.isQuiet, !(self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else { return }
-            let greeting = BuiltinNeighbor.allCases.contains { CompanionSound.greeting(for: $0) == sound }
-            let audio = greeting ? self.greetingAudio : self.interactionAudio
+            let audio = sound.isGreeting ? self.greetingAudio : self.interactionAudio
             audio.play(sound, volume: self.model.preferences.volume, style: style, preview: true)
         }
         model.hoverSound = { [weak self] playing in
@@ -446,8 +444,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         model.chooseSound = { [weak self] in
             guard let self else { return }
-            do { if let path = try self.voice.chooseClip() { self.model.preferences.customSoundPath = path } }
-            catch { self.model.settingsError = error.localizedDescription }
+            do {
+                guard let path = try GreetingVoice.chooseClip() else { return }
+                if self.character.activePet == nil { self.model.preferences.customSoundPath = path }
+                else { self.model.preferences.petSoundPath = path }
+            } catch { self.model.settingsError = error.localizedDescription }
         }
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: model.overlayHeight),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -629,9 +630,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func resizeOverlay() {
         guard panel != nil else { return }
-        if model.isQuiet || (model.preferences.muteDuringFocus && model.focusEnd != nil) || model.preferences.volume == 0 {
+        if !model.voiceAllowed || model.preferences.volume == 0 {
             greetingAudio.stop()
-            voice.stop()
         }
         if !model.preferences.hoverGiggles { hoverAudio.stop() }
         if !model.preferences.interactionSounds || model.preferences.volume == 0 || model.isQuiet || (model.preferences.muteDuringFocus && model.focusEnd != nil) {
