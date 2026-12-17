@@ -18,15 +18,17 @@ extension CompanionModel {
             return
         }
         guard preferences.interactionSounds else { return }
+        let cue: CompanionSound
         switch moment {
-        case "sleep" where preferences.sleepSounds: interactionSound?(.sleepy)
-        case "giggle", "happy": interactionSound?(.giggle)
-        case "teary": interactionSound?(.teary)
-        case "dragged": interactionSound?(.pickup)
-        case "landing": interactionSound?(.landing)
-        case "celebrate": interactionSound?(.reward)
-        default: break
+        case "sleep" where preferences.sleepSounds: cue = .sleepy
+        case "giggle", "happy": cue = .giggle
+        case "teary": cue = .teary
+        case "dragged": cue = .pickup
+        case "landing": cue = .landing
+        case "celebrate": cue = .reward
+        default: return
         }
+        playReaction(cue, source: pet == nil ? .companion : .pet)
     }
 }
 
@@ -48,7 +50,7 @@ struct CompanionWorld: View {
         GeometryReader { geo in
             ZStack {
                 Garden(night: night, still: still)
-                TimelineView(.animation(minimumInterval: 1 / 20, paused: still)) { clock in
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { clock in
                     let age = still ? 0.3 : max(0, clock.date.timeIntervalSince(start))
                     let time = still ? 0 : clock.date.timeIntervalSinceReferenceDate
                     let walking = moment == "walk-right" && !still
@@ -60,7 +62,7 @@ struct CompanionWorld: View {
                     let stride = walking ? (traveled / 42).truncatingRemainder(dividingBy: 1) : nil
                     ZStack {
                         if personal {
-                            CustomCharacterView(library: library, activity: pose, time: time, still: still, stridePhase: stride)
+                            CustomCharacterView(library: library, activity: pose, time: time, still: still, stridePhase: stride, elapsed: age)
                         } else {
                             if pose != "dragged" {
                                 Ellipse().fill(.black.opacity(0.14)).frame(width: 120, height: 14).offset(y: 88)

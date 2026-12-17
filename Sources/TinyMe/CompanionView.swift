@@ -30,15 +30,21 @@ struct CompanionView: View {
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: model.reduceMotion || systemReduceMotion)) { context in
                 let still = model.reduceMotion || systemReduceMotion
                 let age = max(0, context.date.timeIntervalSince(model.hoverHappy && model.reactionActivity == nil ? model.hoverStarted : model.reactionStarted))
+                let expressionAge = model.hoverHappy && model.reactionActivity == nil
+                    ? max(0, context.date.timeIntervalSince(model.laughStarted)) : age
                 let stride = still ? nil : model.walkPlan?.stridePhase(at: context.date, scale: model.preferences.characterScale)
                 let bounce = model.reactionActivity == "landing" && !still ? sin(age * 22) * exp(-age * 7) : 0
                 let tickle = model.displayActivity == "happy" && !still ? sin(age * 16) * exp(-age * 1.2) : 0
-                let giggle = model.displayActivity == "giggle" && !still ? sin(age * 11) : 0
+                let giggle = model.displayActivity == "giggle" && !still && library.activePet != nil ? sin(age * 11) : 0
+                let pat = model.patActive && model.hoverHappy && !still ? sin(age * 16) * 2.5 : 0
                 ZStack {
                     Group {
-                        if library.hasArtwork {
+                        if let gesture = model.highFive, !still, !model.isDragging {
+                            HighFiveOwner(library: library, gesture: gesture, pose: gesture.pose(at: context.date))
+                        } else if library.hasArtwork {
                             CustomCharacterView(library: library, activity: model.displayActivity,
-                                time: context.date.timeIntervalSinceReferenceDate, still: still, stridePhase: stride)
+                                time: context.date.timeIntervalSinceReferenceDate, still: still, stridePhase: stride,
+                                elapsed: model.reactionActivity != nil || model.hoverHappy ? expressionAge : nil)
                         } else {
                             DefaultPixelPet(time: still ? 0 : context.date.timeIntervalSinceReferenceDate,
                                 activity: model.displayActivity, dog: defaultPet == "dog", neighbor: BuiltinNeighbor.saved(defaultPet), stridePhase: stride)
@@ -46,10 +52,12 @@ struct CompanionView: View {
                     }
                     .id(model.displayActivity == "wave" ? model.reactionStarted : .distantPast)
                     .scaleEffect(x: 1 + bounce * 0.09, y: 1 - bounce * 0.10, anchor: .bottom)
-                    .rotationEffect(.degrees(tickle * 3 + giggle * 1.2))
-                    InteractionEffects(activity: model.displayActivity, age: still ? 0.3 : age, still: still,
-                        fallbackTears: library.hasArtwork && library.frames["teary"] == nil)
-                        .allowsHitTesting(false)
+                    .rotationEffect(.degrees(tickle * 3 + giggle * 1.2 + pat))
+                    if model.highFive == nil {
+                        InteractionEffects(activity: model.displayActivity, age: still ? 0.3 : age, still: still,
+                            fallbackTears: library.hasArtwork && library.frames["teary"] == nil)
+                            .allowsHitTesting(false)
+                    }
                 }
             }
             .frame(width: 210, height: 205)
@@ -59,7 +67,7 @@ struct CompanionView: View {
             .overlay(DragPad(pressedChanged: { model.pointerDown = $0 }, clicked: {
                 model.waveHello()
             }, dragBegan: model.beginDragging, dragEnded: model.endDragging, secondaryClicked: { model.toggleQuickMenu() }))
-            .accessibilityLabel("TinyMe companion. Click to wave hello, hover for one second to giggle with hearts, right-click for quick actions, drag to pick up.")
+            .accessibilityLabel("TinyMe companion. Click to wave hello, move the pointer over me for one second to giggle with hearts, right-click for quick actions, drag to pick up.")
             .accessibilityValue(model.displayActivity == "giggle" ? "Giggling with love" : "Ready for company")
         }
         .padding(.horizontal, 20)

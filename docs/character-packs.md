@@ -26,7 +26,9 @@ All decoded frames must have matching dimensions and alpha channels. Images must
 
 Repeat a frame address to hold a pose, such as keeping the open-eyed idle frame for several seconds before a short blink. Use slower playback for reading, stretching, meals and sleep. Every activity change restarts its animation. Optional `oneShotAnimations` lists actions that play once and hold their last frame, such as happy, curious and landing. Character Studio has a Replay expression button. Wandering requires both walk directions in an imported pack, so an older pack does not slide its idle pose across the desktop. Reduced Motion uses a still frame.
 
-The optional `subject` field selects the default greeting. Use `My photo`, `Little cat` or `Little dog`. Packs without this field keep the wordless personal greeting.
+The optional `subject` field selects the default greeting. Use `My photo`, `Little cat` or `Little dog`. Packs without this field use the personal greeting. Cat and dog packs keep their pet calls and effects.
+
+Six-frame personal sheets follow the voice timing. In `giggle`, start with hands at the cheeks and a closed-mouth smile. Draw a small laugh, a wide laugh, a central smile, a softer laugh and a tilted wide laugh. TinyMe plays the poses in time with the three audible beats, then holds the smile between laughs. In `teary`, use a pout, an eyes-closed sob, a bigger sob with hands raised, a quiet watery-eyed look, a cheek wipe and a relieved smile.
 
 For a six-frame `dragged` sheet, draw the poses in reading order. Start centered, swing the feet a little left and then farther left, blink at center, then swing a little right and farther right. The app handles the return swing, the blink timing and the gentle settling motion. Keep the top of the head stable and the hands or paws close to the chin. A still preview uses the centered open-eyed pose.
 

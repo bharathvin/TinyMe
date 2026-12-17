@@ -35,7 +35,6 @@ final class DesktopWanderer {
     private let playfulActions: () -> [String]
     private var lastPlayful: String?
     private var sessionActive = true
-    private var petting = PettingGesture()
     private var hoverSmile = HoverSmile()
     private var previewActive = false
     private var previewStarts: Date?
@@ -78,23 +77,21 @@ final class DesktopWanderer {
                                    width: width, height: 205 * model.preferences.characterScale)
         panel.ignoresMouseEvents = !model.isDragging && !model.pointerDown && !characterRect.contains(point)
         let petArea = characterRect.insetBy(dx: width * 0.18, dy: 205 * model.preferences.characterScale * 0.12)
-        let hover = hoverSmile.update(at: now, inside: petArea.contains(point), eligible:
+        let hover = hoverSmile.update(at: now, pointer: pointer, inside: petArea.contains(point), eligible:
             sessionActive && panel.isVisible && !model.pointerDown && !model.isDragging && !model.isFalling &&
             !model.dashboard && !model.isQuiet && model.currentReminder == nil && model.focusEnd == nil &&
-            model.activity == "idle" && model.reactionActivity == nil && !model.friendshipPlaying)
+            model.activity == "idle" && model.reactionActivity == nil && !model.friendshipPlaying && !model.pointerOverBall,
+            pats: model.preferences.petting)
+        if hoverSmile.shouldPlaySound {
+            model.laughStarted = now
+            model.hoverSound?(true, .companion)
+        }
         if model.hoverHappy != hover {
             if hover { model.hoverStarted = now }
-            else { model.hoverSound?(false) }
+            else { model.hoverSound?(false, .companion) }
             model.hoverHappy = hover
         }
-        if hoverSmile.shouldPlaySound && model.preferences.hoverGiggles { model.hoverSound?(true) }
-        if petting.sample(x: pointer.x, y: pointer.y, at: now,
-                          eligible: !hover && model.preferences.petting && !model.pointerDown && !model.isDragging && !model.isFalling &&
-                            !model.dashboard && !model.controlsOpen && !model.isQuiet && model.currentReminder == nil &&
-                            model.focusEnd == nil && model.reactionActivity == nil && model.activity == "idle" &&
-                            petArea.contains(point) && sessionActive && panel.isVisible) {
-            model.petted()
-        }
+        if model.patActive != hoverSmile.isPatted { model.patActive = hoverSmile.isPatted }
         let nearby = characterRect.insetBy(dx: -65, dy: -45).contains(point)
         let previewAllowed = !model.pointerDown && !model.isDragging && !model.reduceMotion && !model.isQuiet && model.currentReminder == nil && model.focusEnd == nil
         if let starts = previewStarts, now >= starts {

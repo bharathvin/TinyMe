@@ -7,6 +7,7 @@ import RoutineCore
     @Published var activity = "idle"
     @Published var dog = true
     @Published var hearts = false
+    @Published var patted = false
 }
 
 /// The extra pet and ball exist only while Together time is enabled in Settings.
@@ -25,12 +26,12 @@ import RoutineCore
     private var nextMoment = Date().addingTimeInterval(100)
     private var happyUntil = Date.distantPast
     private var highFivePending = false
+    private var tapped = false
     private var momentActivity = "happy"
     private var ballHeld = false
     private var wasOverBall = false
     private var petHeld = false
     private var petDrop: DropPlan?
-    private var petting = PettingGesture()
     private var hoverSmile = HoverSmile()
     private var hoverActive = false
     private var sessionActive = true
@@ -68,32 +69,81 @@ import RoutineCore
             model.companionVisible && !model.isQuiet && model.focusEnd == nil && model.currentReminder == nil && !model.isDragging && !model.isFalling
     }
     func toss() {
-        guard playAllowed, !petHeld, petDrop == nil, !ballHeld, let game else { return }
+        guard playAllowed, !highFivePending, !petHeld, petDrop == nil, !ballHeld, let game else { return }
         stopWalking()
         let direction = game.bounds.upperBound - game.ballX > 280 ? 1.0 : -1.0
         throwBall(from: NSPoint(x: game.ballX, y: game.floor + 20), velocity: NSPoint(x: direction * 470, y: 510))
     }
     func highFive() {
-        guard playAllowed, !petHeld, petDrop == nil, !ballHeld else { return }
-        cancelGame(); stopWalking(); highFivePending = true
-        model?.friendshipPlaying = true
-        model?.friendshipStatus = "Coming over for a tiny high-five…"
+        guard let model, playAllowed, game?.phase == .resting, !highFivePending, !petHeld,
+              petDrop == nil, !ballHeld else { return }
+        stopWalking()
+        highFivePending = true
+        tapped = false
+        happyUntil = .distantPast
+        appearance.hearts = false
+        ballPanel.orderOut(nil)
+        model.friendshipPlaying = true
+        model.reactionActivity = nil
+        model.interactionText = nil
+        model.stopVoices?()
+        model.friendshipStatus = "Coming over for a tiny high-five…"
     }
+
+    private func stepHighFive(game: inout FetchGame, model: CompanionModel, library: CharacterLibrary,
+                              ownerX: Double, now: Date, dt: Double) {
+        let home = game.homeX(ownerX: ownerX)
+        guard let gesture = model.highFive else {
+            let delta = home - game.petX
+            game.placePet(at: game.petX + min(abs(delta), dt * 170) * (delta < 0 ? -1 : 1))
+            positionPet(x: game.petX)
+            if abs(home - game.petX) > 0.5 {
+                let walk = delta < 0 ? "walk-left" : "walk-right"
+                if appearance.activity != walk { appearance.activity = walk }
+                return
+            }
+            appearance.activity = "high-five"
+            model.highFive = HighFive(started: now, ownerX: ownerX, homeX: home,
+                scale: model.preferences.characterScale, dog: appearance.dog, hand: library.highFiveHand)
+            return
+        }
+        guard gesture.dog == appearance.dog, gesture.scale == model.preferences.characterScale,
+              abs(gesture.ownerX - ownerX) < 1 else {
+            positionPet(x: game.petX)
+            appearance.activity = "idle"
+            cancelGame()
+            return
+        }
+        let age = now.timeIntervalSince(gesture.started)
+        let pose = gesture.pose(at: now)
+        positionPet(x: pose.petX, lift: pose.petY)
+        if !tapped && age >= HighFive.contact && age < HighFive.duration {
+            tapped = true
+            model.playReaction(.landing)
+        }
+        guard age >= HighFive.duration else { return }
+        model.highFive = nil
+        highFivePending = false
+        momentActivity = "happy"
+        happyUntil = now.addingTimeInterval(1.35)
+        nextMoment = now.addingTimeInterval(100)
+        appearance.activity = "happy"
+        appearance.hearts = true
+        model.react("happy", seconds: 1.35)
+        model.friendshipStatus = "High five! ♡"
+        model.friendshipPlaying = false
+    }
+
     private func waveFriend() {
-        guard let model, !petHeld, petDrop == nil, game?.phase == .resting, model.currentReminder == nil else { return }
+        guard let model, !ballHeld, !model.friendshipPlaying, !model.pointerOverBall, !petHeld,
+              petDrop == nil, game?.phase == .resting, model.currentReminder == nil else { return }
         momentActivity = "wave"; happyUntil = Date().addingTimeInterval(2.4)
         appearance.activity = "wave"; appearance.hearts = false
         if model.voiceAllowed { model.previewSound?(.greeting(for: appearance.dog ? .dog : .cat), model.preferences.soundStyle) }
     }
-    private func patFriend() {
-        guard let model, !model.isQuiet, model.currentReminder == nil, model.focusEnd == nil, game?.phase == .resting, petDrop == nil, !highFivePending else { return }
-        momentActivity = "happy"; happyUntil = Date().addingTimeInterval(2.8)
-        appearance.activity = "happy"; appearance.hearts = true
-        model.petted(); model.friendshipStatus = "Your little friend loves gentle pats. ♡"
-    }
     private func pickUpPet() {
         cancelGame(); petDrop = nil; petHeld = true; appearance.activity = "dragged"; stopWalking()
-        model?.interactionSound?(.pickup)
+        model?.playReaction(.pickup, source: .pet)
     }
     private func releasePet() {
         petHeld = false
@@ -102,9 +152,9 @@ import RoutineCore
             screenHeight: screenArea.height, started: Date())
     }
     private func beginBallDrag() {
-        guard playAllowed else { return }
+        guard playAllowed, !highFivePending else { return }
         cancelGame(); stopWalking(); ballHeld = true
-        model?.friendshipPlaying = true
+        model?.beginFetch()
         model?.friendshipStatus = "Release the ball to send your friend fetching."
     }
     private func throwBall(from point: NSPoint, velocity: NSPoint) {
@@ -113,11 +163,15 @@ import RoutineCore
         let maxY = max(game.floor, screenArea.maxY - 35)
         game.toss(x: point.x, y: min(maxY, max(game.floor, point.y)), velocityX: velocity.x, velocityY: velocity.y)
         self.game = game; happyUntil = .distantPast; appearance.hearts = false
-        stopWalking(); model?.friendshipPlaying = true
+        stopWalking(); highFivePending = false
+        model?.beginFetch()
         model?.friendshipStatus = "Off they go! Watch for the return."
-        model?.react("wave", seconds: 1.4)
     }
     private func cancelGame() {
+        if highFivePending {
+            model?.highFive = nil
+            model?.friendshipStatus = "Ready when you are."
+        }
         game?.cancel(); ballHeld = false; highFivePending = false
         if model?.friendshipPlaying == true { model?.friendshipPlaying = false }
     }
@@ -125,8 +179,9 @@ import RoutineCore
         guard let model, let owner, let library else { return }
         let now = Date(); let dt = min(0.05, max(0, now.timeIntervalSince(lastTick))); lastTick = now
         guard model.preferences.friendship, library.hasArtwork, model.companionVisible, owner.isVisible, sessionActive else {
-            _ = hoverSmile.update(at: now, inside: false, eligible: false)
-            if hoverActive { model.hoverSound?(false); hoverActive = false }
+            model.pointerOverBall = false
+            _ = hoverSmile.update(at: now, pointer: .zero, inside: false, eligible: false)
+            if hoverActive { model.hoverSound?(false, .pet); hoverActive = false }
             petPanel.orderOut(nil); ballPanel.orderOut(nil); cancelGame(); game = nil; petDrop = nil; petHeld = false
             let message = !model.preferences.friendship ? "Single companion mode." : "Choose a personal character in Character Studio to invite a pet."
             if model.friendshipStatus != message { model.friendshipStatus = message }
@@ -151,18 +206,18 @@ import RoutineCore
         let overBall = ballPanel.isVisible && ballPanel.frame.contains(pointer)
         if overBall && !wasOverBall && !ballHeld { ballPanel.orderFrontRegardless() }
         wasOverBall = overBall
+        model.pointerOverBall = overBall
         petPanel.ignoresMouseEvents = !petHeld && !petPanel.frame.insetBy(dx: 27, dy: 12).contains(pointer)
         let overPet = petPanel.frame.insetBy(dx: 35, dy: 25).contains(pointer)
-        let hover = hoverSmile.update(at: now, inside: overPet, eligible:
+        let hover = hoverSmile.update(at: now, pointer: pointer, inside: overPet && !overBall, eligible:
             !petHeld && petDrop == nil && !ballHeld && !highFivePending && !model.isQuiet &&
             !model.dashboard && !model.isDragging && !model.isFalling && model.activity == "idle" &&
-            model.focusEnd == nil && model.currentReminder == nil && game?.phase == .resting && now >= happyUntil)
-        if hoverActive && !hover { model.hoverSound?(false) }
+            model.focusEnd == nil && model.currentReminder == nil && game?.phase == .resting && now >= happyUntil,
+            pats: model.preferences.petting)
+        if hoverActive && !hover { model.hoverSound?(false, .pet) }
         hoverActive = hover
-        if hoverSmile.shouldPlaySound && model.preferences.hoverGiggles { model.hoverSound?(true) }
-        let petEligible = !hover && model.preferences.petting && !petHeld && !ballHeld && !model.controlsOpen &&
-            !model.isQuiet && model.focusEnd == nil && model.currentReminder == nil && game?.phase == .resting && now > happyUntil
-        if petting.sample(x: pointer.x, y: pointer.y, at: now, eligible: petEligible && petPanel.frame.insetBy(dx: 35, dy: 25).contains(pointer)) { patFriend() }
+        if hoverSmile.shouldPlaySound { model.hoverSound?(true, .pet) }
+        if appearance.patted != hoverSmile.isPatted { appearance.patted = hoverSmile.isPatted }
         guard var game else { return }
         if let drop = petDrop {
             ballPanel.orderOut(nil)
@@ -172,7 +227,7 @@ import RoutineCore
             if !motionAllowed || drop.isFinished(at: now) {
                 petDrop = nil; momentActivity = drop.isHigh && motionAllowed ? "teary" : "happy"
                 happyUntil = now.addingTimeInterval(momentActivity == "teary" ? 3.2 : 1.5)
-                appearance.activity = momentActivity; model.interactionSound?(momentActivity == "teary" ? .teary : .landing)
+                appearance.activity = momentActivity; model.playReaction(momentActivity == "teary" ? .teary : .landing, source: .pet)
             }
             return
         }
@@ -195,18 +250,8 @@ import RoutineCore
             return
         }
         if highFivePending {
-            let delta = game.homeX(ownerX: owner.frame.midX) - game.petX
-            game.placePet(at: game.petX + min(abs(delta), dt * 130) * (delta < 0 ? -1 : 1))
-            self.game = game; positionPet(x: game.petX)
-            appearance.activity = delta < 0 ? "walk-left" : "walk-right"
-            if abs(delta) < 6 {
-                highFivePending = false; momentActivity = "happy"
-                happyUntil = now.addingTimeInterval(3); nextMoment = now.addingTimeInterval(100)
-                appearance.activity = "happy"; appearance.hearts = true
-                model.react("wave", seconds: 3); model.interactionSound?(.giggle)
-                model.friendshipStatus = "A tiny high-five and two happy friends. ♡"
-                model.friendshipPlaying = false
-            }
+            stepHighFive(game: &game, model: model, library: library, ownerX: owner.frame.midX, now: now, dt: dt)
+            self.game = game
             return
         }
         if !ballHeld && !ballPanel.isVisible { ballPanel.orderFrontRegardless() }
@@ -238,7 +283,7 @@ import RoutineCore
             model.friendshipStatus = "Found it! Bringing the ball home."
         }
         if previousPhase != .celebrating && game.phase == .celebrating {
-            model.react("happy", seconds: 2); model.interactionSound?(.landing)
+            model.react("happy", seconds: 2); model.playReaction(.landing)
             model.friendshipStatus = "Ball delivered! Good little teammate. ♡"
             nextMoment = now.addingTimeInterval(100)
         }
@@ -254,8 +299,8 @@ import RoutineCore
         let busy = ballHeld || game.phase != .resting
         if model.friendshipPlaying != busy { model.friendshipPlaying = busy }
     }
-    private func positionPet(x: Double) {
-        let point = NSPoint(x: min(screenArea.maxX - 176, max(screenArea.minX, x - 88)), y: screenArea.minY - 26)
+    private func positionPet(x: Double, lift: Double = 0) {
+        let point = NSPoint(x: min(screenArea.maxX - 176, max(screenArea.minX, x - 88)), y: screenArea.minY - 26 + lift)
         if hypot(point.x - petPanel.frame.minX, point.y - petPanel.frame.minY) > 0.3 { petPanel.setFrameOrigin(point) }
     }
 }
@@ -269,15 +314,20 @@ private struct FriendPetView: View {
     let ended: () -> Void
     @Environment(\.accessibilityReduceMotion) var reduced
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: model.reduceMotion || reduced)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: model.reduceMotion || reduced)) { context in
             ZStack {
-                DefaultPixelPet(time: model.reduceMotion || reduced ? 0 : context.date.timeIntervalSinceReferenceDate,
-                    activity: appearance.activity, dog: appearance.dog).scaleEffect(0.65)
-                if ["giggle", "wave", "dragged", "landing", "happy"].contains(appearance.activity) {
-                    InteractionEffects(activity: appearance.activity, age: max(0, context.date.timeIntervalSince(reactionStart)),
-                        still: model.reduceMotion || reduced, fallbackTears: false).scaleEffect(0.65)
-                } else if appearance.hearts {
-                    Image(systemName: "heart.fill").font(.system(size: 13)).foregroundStyle(.pink.opacity(0.75)).offset(y: -60)
+                if let gesture = model.highFive, !reduced, !model.reduceMotion {
+                    HighFivePet(gesture: gesture, pose: gesture.pose(at: context.date))
+                } else {
+                    DefaultPixelPet(time: model.reduceMotion || reduced ? 0 : context.date.timeIntervalSinceReferenceDate,
+                        activity: appearance.activity, dog: appearance.dog).scaleEffect(0.65)
+                        .rotationEffect(.degrees(appearance.patted && !reduced && !model.reduceMotion ? sin(context.date.timeIntervalSinceReferenceDate * 16) * 3 : 0))
+                    if ["giggle", "wave", "dragged", "landing", "happy"].contains(appearance.activity) {
+                        InteractionEffects(activity: appearance.activity, age: max(0, context.date.timeIntervalSince(reactionStart)),
+                            still: model.reduceMotion || reduced, fallbackTears: false).scaleEffect(0.65)
+                    } else if appearance.hearts {
+                        Image(systemName: "heart.fill").font(.system(size: 13)).foregroundStyle(.pink.opacity(0.75)).offset(y: -60)
+                    }
                 }
             }.frame(width: 176, height: 160)
         }.opacity(model.preferences.opacity)
@@ -286,7 +336,7 @@ private struct FriendPetView: View {
             if activity == "sleep" { model.sleepySound() }
         }
         .overlay(DragPad(pressedChanged: { _ in }, clicked: clicked, dragBegan: began, dragEnded: ended))
-        .accessibilityLabel("TinyMe friend. Click to wave, hover for one second to giggle with hearts, gently rub for pats; drag to pick up.")
+        .accessibilityLabel("TinyMe friend. Click to wave, move the pointer over me for a second to giggle, drag to pick up.")
         .accessibilityValue(appearance.activity == "giggle" ? "Giggling with love" : "Ready for company")
     }
 }
@@ -321,6 +371,7 @@ private struct BallThrowPad: NSViewRepresentable {
             window?.setFrameOrigin(NSPoint(x: point.x - 20, y: point.y - 20))
         }
         override func mouseUp(with event: NSEvent) {
+            guard previous != nil else { return }
             let point = NSEvent.mouseLocation
             let freshVelocity = event.timestamp - previousTime < 0.15 ? velocity : .zero
             previous = nil; released?(point, freshVelocity)

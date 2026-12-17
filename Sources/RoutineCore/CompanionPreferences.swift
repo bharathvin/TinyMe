@@ -26,7 +26,8 @@ public struct CompanionPreferences: Codable, Equatable {
     public var reduceMotion = false
     public var idleBubbles = true
     public var greeting = "Hey 👋"
-    public var pickup = "Eep! ✧"
+    public static let defaultPickup = "Up we go!"
+    public var pickup = Self.defaultPickup
     public var interactionSounds = true
     public var soundStyle = SoundStyle.mochi
     public var reminderChime = true
@@ -68,7 +69,7 @@ public struct CompanionPreferences: Codable, Equatable {
         quietStart = min(1439, max(0, quietStart)); quietEnd = min(1439, max(0, quietEnd))
         if ![5, 10, 15, 30].contains(snoozeMinutes) { snoozeMinutes = 10 }
         if !["cat", "dog"].contains(friendPet) { friendPet = "dog" }
-        if ["Whee! ✨", "Whoa… feet off the floor! ✧"].contains(pickup) { pickup = "Eep! ✧" }
+        if ["Whee! ✨", "Whoa… feet off the floor! ✧", "Eep! ✧"].contains(pickup) { pickup = Self.defaultPickup }
         nickname = String(nickname.prefix(24))
         greeting = String(greeting.prefix(100)); pickup = String(pickup.prefix(100))
     }

@@ -1,11 +1,11 @@
 import SwiftUI
 import RoutineCore
 
-@MainActor private final class PixelPetFrames {
+@MainActor final class PixelPetFrames {
     static let shared = PixelPetFrames()
     private var frames: [String: [NSImage]] = [:]
     private var lowerEdges: [String: Int] = [:]
-    func image(neighbor: BuiltinNeighbor, time: Double, activity: String, greeting: GreetingMotion? = nil, stridePhase: Double? = nil) -> NSImage? {
+    func image(neighbor: BuiltinNeighbor, time: Double, activity: String, waveFrame: Int? = nil, stridePhase: Double? = nil) -> NSImage? {
         let walking = activity.hasPrefix("walk-")
         let actionSuffix = walking ? "-walk" : (["happy", "giggle", "dragged", "teary", "sleep", "wave"].contains(activity) ? "-" + activity : "")
         let key = neighbor.resourcePrefix + actionSuffix
@@ -33,7 +33,7 @@ import RoutineCore
         let time = max(0, time)
         let index: Int
         switch activity {
-        case "wave": index = greeting?.frame ?? 2
+        case "wave": index = waveFrame ?? 2
         case "teary": index = min(5, Int(time * 2.2))
         case "sleep": index = Int(time * 1.7) % 6
         case "walk-left", "walk-right": index = stridePhase.map { min(5, Int($0 * 6)) } ?? (Int(time * 7) % 6)
@@ -74,7 +74,7 @@ import RoutineCore
             let hello = pose == "wave" ? GreetingMotion(elapsed: playbackTime, still: reduced || time == 0) : nil
             let held = pose == "dragged" ? PickupMotion(elapsed: playbackTime, still: reduced || time == 0) : nil
             let action = hello?.resting == true ? "idle" : pose
-            if let image = PixelPetFrames.shared.image(neighbor: neighbor ?? (dog ? .dog : .cat), time: reduced ? 0 : playbackTime, activity: action, greeting: hello, stridePhase: stridePhase) {
+            if let image = PixelPetFrames.shared.image(neighbor: neighbor ?? (dog ? .dog : .cat), time: reduced ? 0 : playbackTime, activity: action, waveFrame: hello?.frame, stridePhase: stridePhase) {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 280, height: 250)
                     .scaleEffect(x: activity == "walk-left" ? -1 : 1, y: 1)
                     .rotationEffect(.degrees(activity == "curious" ? sin(time * 2) * 5 : activity == "giggle" && time != 0 ? sin(time * 10) * 1.3 : 0))

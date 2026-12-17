@@ -84,6 +84,10 @@ final class CharacterLibrary: ObservableObject {
             let motion = GreetingMotion(elapsed: time, still: still)
             return motion.resting ? frames["idle"]?.first : sequence[motion.frame]
         }
+        if subject == .person, selected == activity, sequence.count == 6, !still,
+           let pose = ReactionMotion(activity: activity, elapsed: time) {
+            return sequence[pose.frame]
+        }
         if activity == "giggle" {
             return sequence[GiggleLoop.index(count: sequence.count, time: time,
                 frameRate: speeds[selected] ?? speed, usingHappyFallback: selected == "happy", still: still)]
@@ -254,13 +258,17 @@ struct CustomCharacterView: View {
     let time: Double
     let still: Bool
     var stridePhase: Double? = nil
+    var elapsed: Double? = nil
     @State private var actionStarted = Date().timeIntervalSinceReferenceDate
     var body: some View {
         ZStack {
-            let age = max(0, time - actionStarted)
+            let age = max(0, elapsed ?? (time - actionStarted))
+            let expression = library.subject == .person && !still ? ReactionMotion(activity: activity, elapsed: age) : nil
             let hello = activity == "wave" ? GreetingMotion(elapsed: age, still: still) : nil
             let loft = hello?.lift ?? 0
             let held = activity == "dragged" ? PickupMotion(elapsed: age, still: still) : nil
+            let rest = still || activity == "sleep" ? 0 : sin(time * 1.8) * 0.8
+            let offset = held?.drop ?? (hello != nil ? -loft : rest)
             if activity != "dragged" {
                 Ellipse().fill(.black.opacity(0.14 - loft * 0.004)).frame(width: 82 - loft, height: 8)
                     .blur(radius: 1.3).offset(y: 81)
@@ -268,9 +276,9 @@ struct CustomCharacterView: View {
             if let image = library.image(for: activity, time: age, still: still, stridePhase: stridePhase) {
                 Image(nsImage: image).interpolation(library.name.contains("Pocket Pixels") ? .none : .high).resizable().scaledToFit()
                     .frame(width: 170, height: 190)
-                    .rotationEffect(.degrees(hello?.tilt ?? 0), anchor: UnitPoint(x: 0.55, y: 0.92))
+                    .rotationEffect(.degrees(hello?.tilt ?? expression?.tilt ?? 0), anchor: UnitPoint(x: 0.55, y: 0.92))
                     .rotationEffect(.degrees(held?.tilt ?? 0), anchor: .top)
-                    .offset(y: held?.drop ?? (hello != nil ? -loft : still || activity == "sleep" ? 0 : sin(time * 1.8) * 0.8))
+                    .offset(y: offset - (expression?.lift ?? 0))
             }
         }.frame(width: 210, height: 205)
             .onChange(of: activity) { _ in actionStarted = Date().timeIntervalSinceReferenceDate }

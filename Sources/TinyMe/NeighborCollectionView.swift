@@ -19,7 +19,6 @@ struct NeighborCollectionView: View {
     @State private var query = ""
     @State private var favoritesOnly = false
     @State private var meeting: BuiltinNeighbor?
-    @State private var hovering: BuiltinNeighbor?
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var neighbors: [BuiltinNeighbor] {
         BuiltinNeighbor.allCases.filter { $0.matches(query) && (!favoritesOnly || favorites.contains($0.rawValue)) }
@@ -91,7 +90,6 @@ struct NeighborCollectionView: View {
     private func card(_ neighbor: BuiltinNeighbor) -> some View {
         let active = !library.hasArtwork && BuiltinNeighbor.saved(selected) == neighbor
         let saved = favorites.contains(neighbor.rawValue)
-        let hover = hovering == neighbor && !reduced && !model.reduceMotion
         return VStack(spacing: 9) {
             ZStack(alignment: .topTrailing) {
                 Button { meeting = neighbor } label: {
@@ -104,20 +102,10 @@ struct NeighborCollectionView: View {
                                 .foregroundStyle(.white.opacity(0.92))
                                 .offset(x: [-97, -83, 93, 76][index], y: [-17, -33, 20, -19][index])
                         }
-                        TimelineView(.animation(minimumInterval: hover ? 1 / 18 : 0.2, paused: reduced || model.reduceMotion)) { clock in
-                            let time = reduced || model.reduceMotion ? 0 : clock.date.timeIntervalSinceReferenceDate
-                            ZStack {
-                                DefaultPixelPet(time: time, activity: hover ? "giggle" : "idle", dog: neighbor == .dog, neighbor: neighbor)
-                                if hover { InteractionEffects(activity: "giggle", age: time, still: false, fallbackTears: false) }
-                            }.scaleEffect(0.62)
-                        }
+                        NeighborCardPet(neighbor: neighbor, still: reduced || model.reduceMotion)
                     }.frame(maxWidth: .infinity).frame(height: 137)
                         .clipShape(RoundedRectangle(cornerRadius: 15)).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Meet \(neighbor.name)")
-                    .onHover { inside in
-                        if inside { hovering = neighbor }
-                        else if hovering == neighbor { hovering = nil }
-                    }
                 Button { toggleFavorite(neighbor) } label: {
                     Image(systemName: saved ? "heart.fill" : "heart")
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(saved ? Color.pink : TinyPalette.ink)
@@ -191,5 +179,37 @@ private struct NeighborMeetView: View {
             Text("Your personal character stays saved.").font(.system(size: 10)).foregroundStyle(.secondary)
         }.padding(28).frame(width: 470).tint(model.preferences.accent.color)
             .background(Color(red: 0.99, green: 0.98, blue: 0.96)).environment(\.colorScheme, .light)
+    }
+}
+
+
+/// A preview is silent. Only stroking the pet itself should make the hearts appear.
+private struct NeighborCardPet: View {
+    let neighbor: BuiltinNeighbor
+    let still: Bool
+    @State private var inside = false
+    @State private var smile = HoverSmile()
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: inside ? 1 / 24 : 0.2, paused: still)) { clock in
+            let time = still ? 0 : clock.date.timeIntervalSinceReferenceDate
+            let moving = !still && smile.isActive(at: clock.date)
+            ZStack {
+                DefaultPixelPet(time: time, activity: moving ? "giggle" : "idle", dog: neighbor == .dog, neighbor: neighbor)
+                if moving { InteractionEffects(activity: "giggle", age: time, still: false, fallbackTears: false) }
+            }.scaleEffect(0.62)
+        }
+        .frame(width: 108, height: 116)
+        .contentShape(Rectangle())
+        .onContinuousHover { phase in
+            switch phase {
+            case .active:
+                inside = true
+                _ = smile.update(at: Date(), pointer: NSEvent.mouseLocation, inside: true, eligible: !still, pats: false)
+            case .ended:
+                inside = false
+                smile = HoverSmile()
+            }
+        }
     }
 }

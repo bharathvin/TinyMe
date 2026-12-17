@@ -13,7 +13,7 @@ struct SoundShelf: View {
         let id = UUID()
         sampleID = id; playing = label
         model.previewSound?(sound, model.preferences.soundStyle)
-        DispatchQueue.main.asyncAfter(deadline: .now() + (sound == .sleepy ? 1.35 : 0.7)) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (sound == .sleepy || sound == .teary ? 1.35 : 0.7)) {
             if id == sampleID { playing = nil }
         }
     }
@@ -35,7 +35,7 @@ struct SoundShelf: View {
             }
             HStack(spacing: 6) {
                 sample("Pickup", .pickup)
-                sample("Boop", .landing)
+                sample("Landing", .landing)
                 sample("Giggle", .giggle)
                 sample("Tears", .teary)
                 sample("Sleep", .sleepy)
@@ -52,7 +52,7 @@ struct SoundShelf: View {
         let selected = model.preferences.soundStyle == style
         return Button {
             model.preferences.soundStyle = style
-            play(.giggle, style.rawValue)
+            play(.landing, style.rawValue)
         } label: {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {

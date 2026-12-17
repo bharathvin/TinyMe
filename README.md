@@ -6,7 +6,7 @@ A little you, living on your desktop. A native macOS companion built with SwiftU
 
 A new Mac user starts with Apricot, the pixel kitten. Open the menu bar heart and select **My companions**. Click **Say hi**, **Giggle**, **Stroll**, **Focus** or **Sleep** to try the animations in a garden with drifting petals and moonlit fireflies. The **Up next** card shows the next scheduled reminder, snooze or water timer.
 
-- Click the desktop companion for a cheerful hop and wave. Hover for one second for giggles and drifting hearts. Right-click for quick actions. Drag and release for a gentle landing or, after a higher drop, a brief teary reaction.
+- Click the desktop companion for a cheerful hop and wave. Move the pointer over your companion for a second to bring out giggles and drifting hearts. They stop when the pointer rests or leaves. Right-click for quick actions. Drag and release for a gentle landing or, after a higher drop, a brief teary reaction.
 - **Discover** lets you meet Apricot the cat, Pippin the dog, Clover the bunny and Juniper the fox. Save favorites, preview twelve moments and bring a pet home. Your personal character stays saved when you select a pet.
 - **Studio** supports a photo, an existing character, a cat or a dog. Try five style samples and review a draft before applying it. A full pack has 18 actions. Older packs can use the expressive middle of a happy animation for giggling.
 - **Reminders** lets you choose the time, repeat days and animation. A live preview shows the pose before you save. **Options** controls chimes and snooze length. **Waiting for you** keeps missed moments available for review.
@@ -15,7 +15,7 @@ A new Mac user starts with Apricot, the pixel kitten. Open the menu bar heart an
 
 ## Settings
 
-Open **Settings** from the menu bar heart, the right-click menu or Command-comma. Choose Appearance, Movement, Reactions, Sounds, Together, Quiet time or Desktop in the sidebar. **Sounds** offers Mochi, Dewdrop and Music box, plus separate controls for effects and greetings. People say “Hi!” in a cartoon voice. Choose **Bouncy Hi!** or **Soft Hi!** under **Character greeting**, or keep a wordless tune. All sounds play offline. The [four pet calls](docs/audio-credits.md) stay the same when you change your character’s greeting. See the [settings guide](docs/settings.md) for all controls, including quiet hours and Reduce Motion.
+Open **Settings** from the menu bar heart, the right-click menu or Command-comma. Choose Appearance, Movement, Reactions, Sounds, Together, Quiet time or Desktop in the sidebar. **Sounds** offers Mochi, Dewdrop and Music box, plus separate controls for effects and greetings. People say “Hi!” in a cartoon voice. Choose **Bouncy Hi!** or **Soft Hi!** under **Character greeting**, or keep a wordless tune. The giggles, surprised pickup and little sobs match the selected cartoon voice. All sounds play offline. The [four pet calls](docs/audio-credits.md) stay the same when you change your character’s greeting. See the [settings guide](docs/settings.md) for all controls, including quiet hours and Reduce Motion.
 
 ## Requirements
 
@@ -27,7 +27,7 @@ Open `Package.swift` with Xcode. Choose the TinyMe executable and My Mac, then R
 
 ## Build a local app
 
-Run `bash scripts/build-app.sh` in this folder. Open `build/TinyMe.app` in Finder. The script also creates a verified local archive at `build/TinyMe-macOS.zip`. The build checks the app and ZIP against a list of reviewed public files. Photos, Studio drafts, personal packs, private clips and preferences stay outside both. The six bundled audio clips are the four pet calls and two cartoon greetings. The Mac renders the remaining effects locally. These builds use an ad hoc signature for local development. Public distribution still needs signing and notarization.
+Run `bash scripts/build-app.sh` in this folder. Open `build/TinyMe.app` in Finder. The script also creates a verified local archive at `build/TinyMe-macOS.zip`. The build checks the app and ZIP against a list of reviewed public files. Photos, Studio drafts, personal packs, private clips and preferences stay outside both. The 14 bundled audio clips include four pet calls, two cartoon greetings and eight character reactions. The Mac renders the remaining effects locally. These builds use an ad hoc signature for local development. Public distribution still needs signing and notarization.
 
 ## Current limits
 

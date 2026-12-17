@@ -146,7 +146,7 @@ struct CompanionSettingsView: View {
                 CompanionWorld(model: model, library: library, neighbor: neighbor, personal: library.hasArtwork,
                                moment: $moment, replay: replay).frame(height: 200)
                 HStack(spacing: 6) {
-                    ForEach([("wave", "Hi!"), ("giggle", "Giggle"), ("dragged", "Pickup"), ("landing", "Boop"), ("teary", "Tears"), ("sleep", "Sleep")], id: \.0) { item in
+                    ForEach([("wave", "Hi!"), ("giggle", "Giggle"), ("dragged", "Pickup"), ("landing", "Landing"), ("teary", "Tears"), ("sleep", "Sleep")], id: \.0) { item in
                         Button {
                             moment = item.0; replay += 1
                             model.sampleMoment(moment, pet: library.hasArtwork ? nil : neighbor)
@@ -160,7 +160,7 @@ struct CompanionSettingsView: View {
                 }
             }.padding(9).background(.white, in: RoundedRectangle(cornerRadius: 26))
             card("On your desktop") {
-                toggle("Gentle pats", "Rub your pointer back and forth for a happy wiggle.", $model.preferences.petting)
+                toggle("Gentle pats", "Move over your companion for a second to giggle. Rub back and forth for an extra wiggle.", $model.preferences.petting)
                 line
                 toggle("Playful landings", "Soft bounces for short drops. Tears only after a high fall.", $model.preferences.dropReactions)
                 line
@@ -168,13 +168,13 @@ struct CompanionSettingsView: View {
                 if model.preferences.idleBubbles {
                     line
                     row("Pickup message") {
-                        TextField("Eep! ✧", text: $model.preferences.pickup).textFieldStyle(.roundedBorder).frame(width: 224)
+                        TextField(CompanionPreferences.defaultPickup, text: $model.preferences.pickup).textFieldStyle(.roundedBorder).frame(width: 224)
                             .accessibilityLabel("Pickup message")
                     }
                 }
             }
             HStack(spacing: 9) {
-                Button("Try a giggle") { model.petted(preview: true) }.disabled(model.isQuiet || !model.preferences.petting)
+                Button("Try a giggle") { model.previewGiggle() }.disabled(model.isQuiet || !model.preferences.petting)
                 Button("Lift & release") { model.previewLift?() }.disabled(still || !model.preferences.dropReactions)
                 Button("Try bedtime") { model.act("sleep", text: "Zzz… ♡", seconds: 8); model.sleepySound(preview: true) }
             }.buttonStyle(SoftButton()).disabled(!available)
@@ -218,14 +218,14 @@ struct CompanionSettingsView: View {
                 toggle("Tiny sound effects", "Pickups, landings and happy moments.", $model.preferences.interactionSounds)
                 if model.preferences.interactionSounds {
                     line
-                    toggle("Hover giggles", "Hearts still float when the sound is off.", $model.preferences.hoverGiggles)
+                    toggle("Hover giggles", "While the pointer moves, hearts still float with sound off.", $model.preferences.hoverGiggles)
                     line
                     toggle("Reminder chimes", "A nudge when it’s time and a jingle when you finish.", $model.preferences.reminderChime)
                     line
                     toggle("Sleepy sounds", "A short hum as your companion falls asleep.", $model.preferences.sleepSounds)
                 }
             }
-            Link("“Hi!” voice by Kitty Jones", destination: URL(string: "https://kittyjones.itch.io/kittyjones-pack1")!)
+            Link("Character voice by Kitty Jones", destination: URL(string: "https://kittyjones.itch.io/kittyjones-pack1")!)
                 .font(.system(size: 12)).foregroundStyle(TinyPalette.muted).padding(.horizontal, 8)
         }
     }
@@ -262,7 +262,7 @@ struct CompanionSettingsView: View {
                         row("Play together", model.friendshipStatus) {
                             Button("Toss a ball") { model.tossBall?() }
                             Button("High-five") { model.sharedHighFive?() }
-                        }.buttonStyle(SoftButton()).disabled(!available || model.isQuiet || still)
+                        }.buttonStyle(SoftButton()).disabled(!available || model.isQuiet || still || model.friendshipPlaying)
                     }
                 }
             }

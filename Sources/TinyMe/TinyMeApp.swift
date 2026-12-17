@@ -63,6 +63,9 @@ final class CompanionModel: ObservableObject {
     var tossBall: (() -> Void)?
     var sharedHighFive: (() -> Void)?
     @Published var friendshipPlaying = false
+    @Published var highFive: HighFive?
+    var pointerOverBall = false
+    var stopVoices: (() -> Void)?
     @Published var friendshipStatus = "Enable together time to invite a pet."
     var visibilityChanged: (() -> Void)?
     var preferencesChanged: (() -> Void)?
@@ -81,9 +84,12 @@ final class CompanionModel: ObservableObject {
     }
     var dragStarted: (() -> Void)?
     var dragFinished: (() -> Void)?
-    var interactionSound: ((CompanionSound) -> Void)?
+    var interactionSound: ((CompanionSound, ReactionSource) -> Void)?
+    func playReaction(_ cue: CompanionSound, source: ReactionSource = .companion) {
+        interactionSound?(cue, source)
+    }
     var previewSound: ((CompanionSound, SoundStyle) -> Void)?
-    var hoverSound: ((Bool) -> Void)?
+    var hoverSound: ((Bool, ReactionSource) -> Void)?
     @Published var isFalling = false
     @Published var interactionText: String?
     var speakGreeting: ((GreetingTrigger) -> Void)?
@@ -93,7 +99,9 @@ final class CompanionModel: ObservableObject {
     var locomotionActivity: String? { walkPlan.map { $0.targetX > $0.startX ? "walk-right" : "walk-left" } }
     @Published var isDragging = false
     @Published var hoverHappy = false
+    @Published var patActive = false
     var hoverStarted = Date()
+    var laughStarted = Date.distantPast
     var wandering: Bool { get { preferences.wandering } set { preferences.wandering = newValue } }
     var greetingSound: Bool { get { preferences.greetingSound } set { preferences.greetingSound = newValue } }
     var isQuiet: Bool { (quietUntil?.timeIntervalSinceNow ?? 0) > 0 || preferences.isQuiet(at: Date()) }
@@ -127,8 +135,17 @@ final class CompanionModel: ObservableObject {
         return max(80, textHeight + controls)
     }
     var hasBubble: Bool { dashboard || visibleMessage != nil }
+    func beginFetch() {
+        highFive = nil
+        friendshipPlaying = true
+        hoverHappy = false
+        patActive = false
+        stopVoices?()
+        interactionText = nil
+        react("curious", seconds: 1.4)
+    }
     func waveHello() {
-        guard !isDragging && !isFalling else { return }
+        guard !isDragging, !isFalling, !friendshipPlaying, !pointerOverBall else { return }
         dashboard = false
         if currentReminder == nil { message = nil; interactionText = nil }
         react("wave", seconds: GreetingMotion.duration)
@@ -208,7 +225,7 @@ final class CompanionModel: ObservableObject {
             if current.id != previous?.id {
                 dashboard = false; reactionActivity = nil; reactionEnds = nil; interactionText = nil
                 if preferences.reminderChime && companionVisible && current.kind != .sleep && now.timeIntervalSince(current.due) < 10 {
-                    interactionSound?(.nudge)
+                    playReaction(.nudge)
                 }
             }
             if activity != current.kind.activity { activity = current.kind.activity }
@@ -251,7 +268,7 @@ final class CompanionModel: ObservableObject {
         dashboard = false; isDragging = true; isFalling = false
         interactionText = nil
         reactionStarted = Date(); reactionActivity = "dragged"; reactionEnds = nil
-        dragStarted?(); interactionSound?(.pickup)
+        dragStarted?(); playReaction(.pickup)
     }
     func endDragging() {
         isDragging = false
@@ -261,23 +278,23 @@ final class CompanionModel: ObservableObject {
         isFalling = false
         guard currentReminder == nil else { reactionActivity = nil; interactionText = nil; return }
         guard preferences.dropReactions else {
-            reactionActivity = nil; interactionText = nil; interactionSound?(.landing); return
+            reactionActivity = nil; interactionText = nil; playReaction(.landing); return
         }
         react(high ? "teary" : "landing", seconds: high ? 3.2 : 1.2)
-        interactionText = high ? "Sniff… ♡" : "Boop! ✨"
-        interactionSound?(high ? .teary : .landing)
+        interactionText = high ? "Hug, please?" : "Ta-da!"
+        playReaction(high ? .teary : .landing)
     }
-    func petted(preview: Bool = false) {
+    func previewGiggle() {
         guard preferences.petting, currentReminder == nil, focusEnd == nil, !isDragging, !isFalling, !isQuiet, !dashboard else { return }
-        react(preview ? "giggle" : "happy", seconds: preview ? 5 : 2.8)
-        interactionText = preview ? nil : ["Tickles! ♡", "Hehe! ♡", "One more? ♡"].randomElement()
-        interactionSound?(.giggle)
+        react("giggle", seconds: 1.6)
+        interactionText = nil
+        playReaction(.giggle)
     }
     func sleepySound(preview: Bool = false) {
         guard preferences.sleepSounds, preferences.interactionSounds, !isQuiet,
               !(preferences.muteDuringFocus && focusEnd != nil),
               preview || Date().timeIntervalSince(lastSleepSound) >= 60 else { return }
-        lastSleepSound = Date(); interactionSound?(.sleepy)
+        lastSleepSound = Date(); playReaction(.sleepy)
     }
 
     func upsert(_ reminder: RoutineReminder) {
@@ -320,7 +337,7 @@ final class CompanionModel: ObservableObject {
         refreshActivity()
         if currentReminder == nil && celebrate {
             act("celebrate", text: "Yay! ♡", seconds: 2.4)
-            if preferences.reminderChime { interactionSound?(.reward) }
+            if preferences.reminderChime { playReaction(.reward) }
         }
     }
 
@@ -390,6 +407,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let character = CharacterLibrary()
     let interactionAudio = InteractionSounds()
     let hoverAudio = InteractionSounds()
+    let friendHoverAudio = InteractionSounds()
     let greetingAudio = InteractionSounds()
     private var dragSession = UUID()
     private var dropPlan: DropPlan?
@@ -412,35 +430,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.openStudio = { [weak self] in self?.showStudio() }
         model.openNeighbors = { [weak self] in self?.showNeighbors() }
         model.openSettings = { [weak self] in self?.showSettings() }
+        model.stopVoices = { [weak self] in
+            self?.greetingAudio.stop()
+            self?.interactionAudio.stop()
+            self?.hoverAudio.stop()
+            self?.friendHoverAudio.stop()
+        }
         model.speakGreeting = { [weak self] trigger in
             guard let self, GreetingPolicy.allows(trigger, enabled: self.model.greetingSound, quiet: self.model.isQuiet,
                 focusMuted: self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else { return }
             let prefs = self.model.preferences
             let pet = self.character.activePet
             let cue = prefs.greetingTune.cue(for: pet)
-            self.hoverAudio.stop()
+            self.model.stopVoices?()
             self.greetingAudio.play(cue, volume: prefs.volume, style: prefs.soundStyle,
                 preview: trigger == .preview,
                 customClip: prefs.greetingClip(for: pet), greeting: prefs.greetingTune)
         }
-        model.interactionSound = { [weak self] cue in
+        model.interactionSound = { [weak self] cue, source in
             guard let self, self.model.preferences.interactionSounds, !self.model.isQuiet,
                   !(self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else { return }
-            if cue == .pickup { self.hoverAudio.stop(); self.greetingAudio.stop() }
-            self.interactionAudio.play(cue, volume: self.model.preferences.volume, style: self.model.preferences.soundStyle)
+            if cue == .pickup || cue == .teary || cue == .giggle { self.model.stopVoices?() }
+            let prefs = self.model.preferences
+            self.interactionAudio.play(cue, volume: prefs.volume, style: prefs.soundStyle,
+                voice: source.voice(for: self.character.activePet, tune: prefs.greetingTune))
         }
         model.previewSound = { [weak self] sound, style in
             guard let self, !self.model.isQuiet, !(self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else { return }
             let audio = sound.isGreeting ? self.greetingAudio : self.interactionAudio
-            audio.play(sound, volume: self.model.preferences.volume, style: style, preview: true)
+            self.model.stopVoices?()
+            audio.play(sound, volume: self.model.preferences.volume, style: style, preview: true,
+                voice: ReactionSource.companion.voice(for: self.character.activePet, tune: self.model.preferences.greetingTune))
         }
-        model.hoverSound = { [weak self] playing in
+        model.hoverSound = { [weak self] playing, source in
             guard let self else { return }
+            let audio = source == .pet ? self.friendHoverAudio : self.hoverAudio
             guard playing, self.model.preferences.hoverGiggles, self.model.preferences.interactionSounds, !self.model.isQuiet,
                   !(self.model.preferences.muteDuringFocus && self.model.focusEnd != nil) else {
-                self.hoverAudio.stop(); return
+                audio.stop(); return
             }
-            self.hoverAudio.play(.giggle, volume: self.model.preferences.volume * 0.65, style: self.model.preferences.soundStyle)
+            let prefs = self.model.preferences
+            audio.play(.giggle, volume: prefs.volume * 0.65, style: prefs.soundStyle,
+                voice: source.voice(for: self.character.activePet, tune: prefs.greetingTune))
         }
         model.chooseSound = { [weak self] in
             guard let self else { return }
@@ -633,10 +664,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !model.voiceAllowed || model.preferences.volume == 0 {
             greetingAudio.stop()
         }
-        if !model.preferences.hoverGiggles { hoverAudio.stop() }
+        if !model.preferences.hoverGiggles { hoverAudio.stop(); friendHoverAudio.stop() }
         if !model.preferences.interactionSounds || model.preferences.volume == 0 || model.isQuiet || (model.preferences.muteDuringFocus && model.focusEnd != nil) {
             interactionAudio.stop()
             hoverAudio.stop()
+            friendHoverAudio.stop()
         }
         // Only appearance settings resize the character window. Opening a bubble cannot change its origin.
         if abs(panel.frame.height - model.overlayHeight) > 0.5 {
