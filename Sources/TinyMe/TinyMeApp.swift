@@ -421,7 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.hoverAudio.stop()
             self.greetingAudio.play(cue, volume: prefs.volume, style: prefs.soundStyle,
                 preview: trigger == .preview,
-                customClip: prefs.greetingClip(for: pet))
+                customClip: prefs.greetingClip(for: pet), greeting: prefs.greetingTune)
         }
         model.interactionSound = { [weak self] cue in
             guard let self, self.model.preferences.interactionSounds, !self.model.isQuiet,

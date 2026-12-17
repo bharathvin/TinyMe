@@ -8,12 +8,24 @@ public enum SoundStyle: String, Codable, CaseIterable, Identifiable {
 }
 
 public enum GreetingTune: String, Codable, CaseIterable {
-    case signature, pip, trill
+    // Keep the saved "signature" selection as the character's default greeting.
+    case signature, softHi, woo, pip, trill
+
+    public var title: String {
+        switch self {
+        case .signature: return "Bouncy Hi!"
+        case .softHi: return "Soft Hi!"
+        case .woo: return "Woo-ee"
+        case .pip: return "Pip-pip"
+        case .trill: return "Trill"
+        }
+    }
 
     public func cue(for pet: BuiltinNeighbor?) -> CompanionSound {
         if let pet { return .greeting(for: pet) }
         switch self {
-        case .signature: return .hello
+        // If a voice asset cannot be opened, the original wordless hello still works.
+        case .signature, .softHi, .woo: return .hello
         case .pip: return .pip
         case .trill: return .trill
         }

@@ -193,12 +193,12 @@ struct CompanionSettingsView: View {
                 if model.greetingSound {
                     line
                     if library.activePet == nil && selectedClip.wrappedValue == nil {
-                        row("Little tune", "Choose one to hear it.") {
-                            Picker("Little tune", selection: $model.preferences.greetingTune) {
-                                Text("Woo-ee").tag(GreetingTune.signature)
-                                Text("Pip-pip").tag(GreetingTune.pip)
-                                Text("Trill").tag(GreetingTune.trill)
-                            }.labelsHidden().pickerStyle(.segmented).frame(width: 253)
+                        row("Character greeting", "Choose a voice or a little tune to preview it.") {
+                            Picker("Character greeting", selection: $model.preferences.greetingTune) {
+                                ForEach(GreetingTune.allCases, id: \.self) { tune in
+                                    Text(tune.title).tag(tune)
+                                }
+                            }.labelsHidden().pickerStyle(.menu).frame(width: 162)
                                 .onChange(of: model.preferences.greetingTune) { _ in model.speakGreeting?(.preview) }
                         }
                         line
@@ -225,6 +225,8 @@ struct CompanionSettingsView: View {
                     toggle("Sleepy sounds", "A short hum as your companion falls asleep.", $model.preferences.sleepSounds)
                 }
             }
+            Link("“Hi!” voice by Kitty Jones", destination: URL(string: "https://kittyjones.itch.io/kittyjones-pack1")!)
+                .font(.system(size: 12)).foregroundStyle(TinyPalette.muted).padding(.horizontal, 8)
         }
     }
 

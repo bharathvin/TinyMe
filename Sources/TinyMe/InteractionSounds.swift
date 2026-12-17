@@ -3,6 +3,18 @@ import RoutineCore
 
 /// The four original calls stay the same across human greeting and effect style changes.
 extension CompanionSound {
+    func bundledURL(greeting: GreetingTune?) -> URL? {
+        // Only a person's explicit hello can use a spoken clip. Pets always use their own calls.
+        guard self == .hello, let greeting else { return petCallURL }
+        let name: String
+        switch greeting {
+        case .signature: name = "hi-bouncy"
+        case .softHi: name = "hi-soft"
+        case .woo, .pip, .trill: return nil
+        }
+        return Bundle.module.url(forResource: name, withExtension: "wav", subdirectory: "StudioResources")
+    }
+
     var petCallURL: URL? {
         let name: String
         switch self {
@@ -32,7 +44,7 @@ extension CompanionSound {
     }
 
     func play(_ cue: Cue, volume: Double, style: SoundStyle,
-              preview: Bool = false, customClip: String? = nil) {
+              preview: Bool = false, customClip: String? = nil, greeting: GreetingTune? = nil) {
         guard volume > 0, preview || Date().timeIntervalSince(lastCue) > 0.1 else { return }
         if !preview && customClip != nil && player?.isPlaying == true { return }
         lastCue = Date()
@@ -41,7 +53,7 @@ extension CompanionSound {
         stop()
         if let customClip, let audio = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: customClip)),
            start(audio, volume: volume) { return }
-        if let url = sound.petCallURL, let audio = try? AVAudioPlayer(contentsOf: url),
+        if let url = sound.bundledURL(greeting: greeting), let audio = try? AVAudioPlayer(contentsOf: url),
            start(audio, volume: volume) { return }
         let buffer = Self.buffers[style]?[sound] ?? sound.wav(style: style)
         Self.buffers[style, default: [:]][sound] = buffer

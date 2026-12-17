@@ -73,7 +73,14 @@ final class CompanionSoundTests: XCTestCase {
         }
         XCTAssertEqual(GreetingTune.pip.cue(for: nil), .pip)
         XCTAssertEqual(GreetingTune.trill.cue(for: nil), .trill)
-        XCTAssertEqual(Set(GreetingTune.allCases.map { $0.cue(for: nil) }).count, 3)
+        XCTAssertEqual(GreetingTune.woo.cue(for: nil), .hello)
+        XCTAssertEqual(CompanionPreferences().greetingTune, .signature)
+        for tune in GreetingTune.allCases {
+            var prefs = CompanionPreferences()
+            prefs.greetingTune = tune
+            let restored = try JSONDecoder().decode(CompanionPreferences.self, from: JSONEncoder().encode(prefs))
+            XCTAssertEqual(restored.greetingTune, tune)
+        }
     }
 
     func testPersonalSoundNeverOverridesPetCalls() throws {

@@ -15,7 +15,7 @@ A new Mac user starts with Apricot, the pixel kitten. Open the menu bar heart an
 
 ## Settings
 
-Open **Settings** from the menu bar heart, the right-click menu or Command-comma. Choose Appearance, Movement, Reactions, Sounds, Together, Quiet time or Desktop in the sidebar. **Sounds** offers Mochi, Dewdrop and Music box, plus separate controls for effects and greetings. Try Woo-ee, Pip-pip and Trill for short wordless greetings. The app makes these little sounds offline. The [four pet calls](docs/audio-credits.md) stay the same when you change your character’s greeting. See the [settings guide](docs/settings.md) for all controls, including quiet hours and Reduce Motion.
+Open **Settings** from the menu bar heart, the right-click menu or Command-comma. Choose Appearance, Movement, Reactions, Sounds, Together, Quiet time or Desktop in the sidebar. **Sounds** offers Mochi, Dewdrop and Music box, plus separate controls for effects and greetings. People say “Hi!” in a cartoon voice. Choose **Bouncy Hi!** or **Soft Hi!** under **Character greeting**, or keep a wordless tune. All sounds play offline. The [four pet calls](docs/audio-credits.md) stay the same when you change your character’s greeting. See the [settings guide](docs/settings.md) for all controls, including quiet hours and Reduce Motion.
 
 ## Requirements
 
@@ -27,7 +27,7 @@ Open `Package.swift` with Xcode. Choose the TinyMe executable and My Mac, then R
 
 ## Build a local app
 
-Run `bash scripts/build-app.sh` in this folder. Open `build/TinyMe.app` in Finder. The script also creates a verified local archive at `build/TinyMe-macOS.zip`. The build checks the app and ZIP against a list of reviewed public files. Photos, Studio drafts, personal packs, private clips and preferences stay outside both. The four pet calls are the only bundled audio clips. Personal greetings and effects are rendered locally. These builds use an ad hoc signature for local development. Public distribution still needs signing and notarization.
+Run `bash scripts/build-app.sh` in this folder. Open `build/TinyMe.app` in Finder. The script also creates a verified local archive at `build/TinyMe-macOS.zip`. The build checks the app and ZIP against a list of reviewed public files. Photos, Studio drafts, personal packs, private clips and preferences stay outside both. The six bundled audio clips are the four pet calls and two cartoon greetings. The Mac renders the remaining effects locally. These builds use an ad hoc signature for local development. Public distribution still needs signing and notarization.
 
 ## Current limits
 
